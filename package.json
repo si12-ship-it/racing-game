@@ -1,0 +1,9 @@
+{
+  "name": "neon-nibble-rally-render",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "scripts": { "start": "node server/multiplayer/server.mjs" },
+  "dependencies": { "ws": "^8.18.3" }
+}

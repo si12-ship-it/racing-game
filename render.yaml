@@ -1,0 +1,7 @@
+services:
+  - type: web
+    runtime: node
+    name: neon-nibble-rally
+    buildCommand: npm ci
+    startCommand: npm start
+    healthCheckPath: /health
