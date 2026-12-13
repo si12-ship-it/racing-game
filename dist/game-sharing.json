@@ -1,13 +1,13 @@
 {
   "schemaVersion": 2,
   "publicationOrigin": "https://neonnibble-wcqnre5s.manus.game",
-  "title": "Neon Nibble Rally",
-  "description": "Race six tiny snack-street drivers through a glowing candy valley, drift around shortcuts, and battle for the fastest three-lap run.",
+  "title": "네온 스낵 랠리",
+  "description": "네 가지 마을을 투표로 고르고, 개성 넘치는 여섯 레이서로 세 바퀴를 달려요.",
   "defaultCaptions": {
-    "x": "Neon Nibble Rally — drift, snack, and sprint through Neon Snack Street.",
-    "facebook": "Race through a glowing candy valley in Neon Nibble Rally.",
-    "reddit": "Neon Nibble Rally: a neon snack-street kart race with drifts, items, shortcuts, and five AI rivals.",
-    "discord": "Neon Nibble Rally is live: pick a racer, grab a power-up, and chase the shortcut."
+    "x": "네온 스낵 랠리 — 사탕·크리스마스·가을·구름마을! 친구들과 투표하고 함께 달려요.",
+    "facebook": "네온 스낵 랠리 — 사탕·크리스마스·가을·구름마을! 친구들과 투표하고 함께 달려요.",
+    "reddit": "네온 스낵 랠리 — 사탕·크리스마스·가을·구름마을! 친구들과 투표하고 함께 달려요.",
+    "discord": "네온 스낵 랠리 — 사탕·크리스마스·가을·구름마을! 친구들과 투표하고 함께 달려요."
   },
   "assets": {
     "og": {

@@ -1,0 +1,15 @@
+클라이언트 1 게임 초기화 통과
+한국어 순위, E키 사용, 스페이스바 비사용 통과
+맵 4종 전환 및 렌더링 통과
+node:internal/modules/run_main:123
+    triggerUncaughtException(
+    ^
+
+page.waitForFunction: Timeout 30000ms exceeded.
+    at open (/home/ubuntu/neonnibble/tests/browser-smoke.mjs:17:14)
+    at async file:///home/ubuntu/neonnibble/tests/browser-smoke.mjs:69:13 {
+  log: [],
+  name: 'TimeoutError'
+}
+
+Node.js v22.23.4

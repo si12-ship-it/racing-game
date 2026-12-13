@@ -1,9 +1,71 @@
-# Neon Nibble Rally - Render deployment
+# 네온 스낵 랠리 — 한국어·마을 투표 업데이트
 
-This compact package contains the production game build and multiplayer server.
+첨부된 Render 배포 패키지의 실행 구조를 유지한 수정본입니다. 기존 주행 코스와 물리는 유지하며, 네 가지 마을의 배경·조명·도로 색상·풍경을 선택할 수 있습니다.
 
-Render Blueprint: connect this repository as a Blueprint, or create a Node Web Service with `npm ci` and `npm start`.
+## 반영 내용
 
-- Game: `/`
-- Health: `/health`
+- 중국어 출발 배너를 `네온 스낵 랠리`로, 순위의 `名`을 `위`로 변경했습니다. 첫 실행 언어는 한국어이며, 기존 영어 선택 기능은 유지합니다.
+- 한국어 전용 Noto Sans KR 글꼴을 패키지에 포함했습니다. 글꼴을 받기 위한 외부 연결은 필요하지 않습니다.
+- 맵 테마는 **사탕마을 / 크리스마스 마을 / 가을마을 / 구름마을** 네 가지입니다. 기존 사탕마을 외에 눈·트리·선물, 단풍·호박, 구름·공중 마을 풍경을 추가했습니다.
+- 친구와 플레이할 때 방을 만든 뒤 6자리 방 코드를 공유합니다. 참가자는 한 사람당 한 표를 투표하며, 출발 전까지 변경할 수 있습니다.
+- 현재 연결된 참가자가 모두 투표하면 방장이 출발할 수 있습니다. 최다 득표 맵을 서버가 결정하며, 동률이면 공동 1위 맵 중 무작위로 선택합니다. 연결이 끊긴 참가자의 표는 집계에서 제외합니다.
+- 모든 참가자에게 동일한 맵과 출발 카운트다운을 적용합니다. 온라인 경기에서는 실제 방 참가자만 출전합니다.
+- 혼자 플레이할 때도 맵 선택 화면을 거칩니다. 혼자 선택한 맵은 1표로 확정됩니다.
+- 선물 상자를 통과해 아이템을 얻은 뒤 **E키**로 사용합니다. 스페이스바는 더 이상 키보드 아이템 사용 키가 아닙니다. 게임패드와 터치 조작은 그대로 사용할 수 있습니다.
+- 캐릭터 여섯 종에 비행사, 숲속 탐험가, 우주 여행자, 불꽃 레이서, 하늘 우체부, 우비 왕의 의상·장식과 개별 카트 장식을 추가했습니다.
+
+## 로컬 실행
+
+Node.js 20 이상에서 실행합니다.
+
+```bash
+npm ci
+npm start
+```
+
+- 게임: `http://localhost:8787/`
+- 상태 확인: `/health`
 - WebSocket: `/ws`
+- 환경 변수: `PORT` (기본 8787), `HOST` (기본 0.0.0.0)
+
+두 브라우저/탭에서 같은 주소를 연 뒤 `친구와 플레이` → `방 만들기` / `참가하기`로 확인할 수 있습니다. 다른 기기에서는 배포된 동일한 HTTPS 주소로 접속하세요.
+
+## Render 재배포
+
+기존 저장소의 파일을 이 패키지의 내용으로 교체하고 커밋한 뒤 기존 Render 서비스에서 다시 배포하세요. ZIP을 풀면 `package.json`, `render.yaml`, `server`, `dist`가 저장소 최상위에 오도록 합니다. 기존 설정은 유지됩니다.
+
+```text
+Runtime: Node
+Build Command: npm ci
+Start Command: npm start
+Health Check Path: /health
+```
+
+신규 서비스라면 Render Blueprint로 `render.yaml`을 사용할 수 있습니다. WebSocket을 사용하므로 정적 사이트가 아닌 **Node Web Service**가 필요합니다. 이 패키지 전달만으로 기존 Render 서비스가 자동 변경되지는 않습니다.
+
+배포 후 `/health`가 정상인지 확인하고, 두 참가자가 입장해 투표한 뒤 같은 맵에서 출발하는지 확인하세요. 변경된 클라이언트 번들에는 새 파일명을 사용해 이전 배포의 브라우저 캐시와 충돌하지 않도록 했습니다.
+
+## 검증
+
+서버 투표·입장·동률·방장 변경·재접속 테스트:
+
+```bash
+npm test
+```
+
+브라우저 회귀 테스트는 개발용 Playwright가 필요합니다. 프로덕션 실행에는 필요하지 않습니다.
+
+```bash
+npm install --no-save --package-lock=false playwright
+npx playwright install chromium
+# 별도 터미널에서 npm start 후:
+node tests/browser-smoke.mjs
+```
+
+브라우저 테스트는 한국어, 캐릭터 선택, 네 가지 맵 전환, E키 사용과 스페이스바 비사용, 두 참가자의 투표 및 동일 맵 출발, 모바일 가로 화면을 확인합니다. `GAME_URL`로 테스트할 서버 주소, `TEST_ARTIFACTS`로 캡처 저장 폴더를 지정할 수 있습니다.
+
+## 운영 범위
+
+방·표·온라인 경기 상태는 서버 메모리에 저장됩니다. 서버 재시작 또는 재배포 시 방이 사라지므로 새 방을 만들어야 합니다. 이 버전은 기존의 캐주얼 멀티플레이 구조를 유지한 것으로, 랭킹 대회용 완전한 서버 권한 물리나 온라인 아이템 전체 동기화를 새로 구현한 버전은 아닙니다. 브라우저 로컬 기록 기능은 유지하지만, 별도 온라인 순위표 서비스는 이 배포 패키지에 포함되어 있지 않습니다.
+
+글꼴 출처: [Google Fonts Noto Sans KR](https://github.com/google/fonts/tree/main/ofl/notosanskr). SIL Open Font License는 `dist/fonts/NotoSansKR-OFL.txt`에 포함했습니다.
