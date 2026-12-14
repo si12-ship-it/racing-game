@@ -513,8 +513,8 @@ html[lang="en"] .logo-sub {
   margin: 14px 0 0;
 }
 .select-info {
-  right: calc(1.5vw + var(--safe-r));
-  width: min(300px, 26vw);
+  right: calc(3.5vw + var(--safe-r));
+  width: min(340px, 30vw);
   padding: 18px 22px 20px;
   position: absolute;
   top: 5vh;
@@ -2311,3 +2311,39 @@ body[data-screen="shop"] #game { filter:saturate(1.08) brightness(1.05); }
 .tagline { color: #ffffff; text-shadow: 0 2px 0 #59647f, 0 0 10px #53617b66; }
 .card-title, .map-card h3, .shop-card h3, .style-section h3 { color: #53617d; text-shadow: 0 1px 0 #fff; }
 .muted, .hint, .map-card p, .shop-card p { color: #6a7691; }
+
+/* Stable typography: prevent outlined Korean glyphs from appearing to tremble during screen transitions. */
+.logo, .logo *, .tagline, .panel-title, .card-name, .info-head, .blurb, .stat,
+.ability-card, .loadout-chip, .hint, .prompts, .credits, .best, .shop-head,
+.shop-tabs, .shop-item, .shop-meta, .shop-status, .race-map-badge, .warn,
+.tutorial, .toast, .banner, .count {
+  animation: none !important;
+  transition: none !important;
+  transform: none !important;
+  rotate: 0deg !important;
+  skew: 0deg !important;
+  backface-visibility: hidden;
+  text-rendering: geometricPrecision;
+}
+.logo-main, .logo-sub, .panel-title, .card-name, .info-head h3 {
+  paint-order: stroke fill;
+  -webkit-font-smoothing: antialiased;
+}
+.select-info .character-description {
+  margin: 16px 0 0;
+  padding: 12px 14px;
+  border-top: 2px dashed #a89bdc88;
+  color: #66728f;
+  line-height: 1.55;
+}
+
+/* Final text stability pass: remove the heavy outline/shadow rasterization that reads as shimmer. */
+.logo-main, .logo-sub, .panel-title, .card-name, .info-head h3, .best,
+.tag, .stat, .ability-card, .loadout-chip, .select-hint, .tagline,
+.menu .btn, .select-actions .btn, .shop-actions .btn {
+  -webkit-text-stroke: 0 !important;
+  text-shadow: none !important;
+  paint-order: normal !important;
+  filter: none !important;
+}
+.select-info .character-description { display: none !important; }

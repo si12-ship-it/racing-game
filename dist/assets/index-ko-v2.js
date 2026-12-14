@@ -4658,10 +4658,10 @@ var J = {
         `<div class="stat"><span>${Z(this.t(e))}</span><div class="pips">${[1, 2, 3, 4, 5].map((e) => `<i class="${e <= t ? `on` : ``}"></i>`).join(``)}</div></div>`;
       ((this.q(`select`, `[data-info]`).innerHTML = `
       <div class="info-head" style="--c:${n.ui}"><h3>${Z(this.t(`char.${e}.name`))}</h3><span class="tag">${Z(this.t(`char.${e}.species`))}</span></div>
-      <p class="blurb">${Z(this.t(`char.${e}.blurb`))}</p>
       <div class="ability-card" style="--ability:${n.ability.color}"><span>능력</span><b>${Z(n.ability[this.i18n.locale === `en` ? `en` : `ko`])}</b><small>레이싱 중 Q 또는 능력 버튼으로 사용</small></div>
       ${r(`stat.speed`, n.stats.speed)}${r(`stat.accel`, n.stats.accel)}${r(`stat.handling`, n.stats.handling)}${r(`stat.weight`, n.stats.weight)}
-      <div class="loadout-chip">${Y.coin}<span>${(this.save.data.coins ?? 0).toLocaleString()} 코인</span> · <b>${Z(getKartItem(this.save.data.equippedKart).name[this.i18n.locale === `en` ? `en` : `ko`])}</b> / <b>${Z(getAccessoryItem(this.save.data.equippedAccessory).name[this.i18n.locale === `en` ? `en` : `ko`])}</b></div>`),
+      <div class="loadout-chip">${Y.coin}<span>${(this.save.data.coins ?? 0).toLocaleString()} 코인</span> · <b>${Z(getKartItem(this.save.data.equippedKart).name[this.i18n.locale === `en` ? `en` : `ko`])}</b> / <b>${Z(getAccessoryItem(this.save.data.equippedAccessory).name[this.i18n.locale === `en` ? `en` : `ko`])}</b></div>
+`),
         this.save.update({ character: e }),
         this.actions.selectChanged(e));
     }

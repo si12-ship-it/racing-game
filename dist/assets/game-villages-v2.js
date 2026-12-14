@@ -2004,9 +2004,9 @@ var Y = class {
     candy: {
       // 교차 없는 둥근 사탕 광장 루프와 안쪽 지름길
       pts: [
-        [-42, 4, 0], [30, 4, 0], [88, -24, 0.4], [102, -80, 0.8], [78, -130, 1.4],
-        [25, -156, 1.8], [-35, -154, 1.6], [-92, -178, 2.2], [-145, -148, 2.8],
-        [-158, -92, 3.4], [-138, -42, 2.4], [-88, -10, 0.8],
+        [-42, 4, 0], [30, 4, 0], [88, -24, 2], [102, -80, 5], [78, -130, 9],
+        [25, -156, 13], [-35, -154, 16], [-92, -178, 11], [-145, -148, 7],
+        [-158, -92, 3], [-138, -42, 1], [-88, -10, 0.4],
       ],
       short: { from: [84, -28], via: [[72, -62, 0.8], [58, -98, 1.2]], to: [42, -126] },
       rampPt: [-35, -154],
@@ -2171,10 +2171,10 @@ var Y = class {
         this.pads.push({ path: `main`, s: o(px, pz), lateral: plat, length: 5, width: 4.8 });
       // Each village has extra jump beats in different sections, making the route technical without crossing it.
       const extraRampPoints = {
-        candy: [[88, -80], [-145, -92]],
-        christmas: [[106, -118], [-126, -150]],
-        autumn: [[124, -78], [-140, -332]],
-        cloud: [[108, -70], [-148, -112]],
+        candy: [[88, -80], [-145, -92], [30, -154]],
+        christmas: [[106, -118], [-126, -150], [32, -158]],
+        autumn: [[124, -78], [-140, -332], [-42, -126]],
+        cloud: [[108, -70], [-148, -112], [-48, -126]],
       }[this.mapId] || [];
       for (const [rx, rz] of extraRampPoints) {
         const rs = o(rx, rz);
@@ -2242,25 +2242,25 @@ var Y = class {
         return v.clone().setY(v.y + 0.8);
       };
       if (this.mapId === `candy`) {
-        for (const [ratio, lateral] of [[0.22,-5.2],[0.25,5.1],[0.29,-3.4],[0.34,4.6],[0.78,-4.8]]) {
-          const g = new F(new h(1.55, 12, 8), new P({ color: `#ff77b7`, roughness: 0.3, flatShading: !0 }));
+        for (const [ratio, lateral] of [[0.20,-5.2],[0.24,5.1],[0.28,-3.4],[0.33,4.6],[0.39,-4.8],[0.74,4.8],[0.80,-4.6]]) {
+          const g = new F(new h(1.55, 3.4, 4.6), new P({ color: `#ff77b7`, roughness: 0.3, flatShading: !0 }));
           add(g, at(ratio, lateral));
           const cap = new F(new m(1.0, 1), new P({ color: `#ffe36d`, roughness: 0.2 })); cap.scale.set(1.2, 0.28, 1.2); add(cap, at(ratio, lateral).setY(at(ratio,lateral).y + 1.35));
         }
       } else if (this.mapId === `christmas`) {
-        for (const [ratio, lateral] of [[0.42,-5.4],[0.46,4.8],[0.51,-4.4],[0.58,4.6],[0.82,-4.2]]) {
-          const g = new F(new h(1.75, 12, 8), new P({ color: `#ffffff`, roughness: 0.95, flatShading: !0 }));
+        for (const [ratio, lateral] of [[0.40,-5.4],[0.45,4.8],[0.50,-4.4],[0.56,4.6],[0.62,-4.2],[0.79,4.4],[0.84,-4.2]]) {
+          const g = new F(new h(1.75, 3.8, 4.8), new P({ color: `#ffffff`, roughness: 0.95, flatShading: !0 }));
           add(g, at(ratio, lateral));
           const band = new F(new _(1.25, 0.09, 8, 18), new P({ color: `#8edbff` })); band.rotation.x = Math.PI / 2; add(band, at(ratio,lateral).setY(at(ratio,lateral).y + 0.35));
         }
       } else if (this.mapId === `autumn`) {
-        for (const [ratio, lateral] of [[0.28,-5.2],[0.33,4.6],[0.68,-5.0],[0.73,4.8]]) {
+        for (const [ratio, lateral] of [[0.18,-5.2],[0.24,4.6],[0.30,-5.0],[0.36,4.8],[0.65,-4.8],[0.71,4.8],[0.77,-4.6]]) {
           const log = new F(new r(0.72, 0.72, 5.2, 10), new P({ color: `#9b5b35`, roughness: 0.88, flatShading: !0 }));
           log.rotation.z = Math.PI / 2; add(log, at(ratio,lateral), this.main.yawAt(this.main.length*ratio));
           const leaf = new F(new m(1.0, 1), new P({ color: `#f3a33d`, transparent: !0, opacity: 0.9 })); leaf.scale.set(2.6, 0.18, 1.5); add(leaf, at(ratio,lateral).setY(at(ratio,lateral).y + 0.35));
         }
       } else if (this.mapId === `cloud`) {
-        for (const [ratio, lateral] of [[0.18,-4.8],[0.23,4.8],[0.72,-4.6],[0.78,4.6]]) {
+        for (const [ratio, lateral] of [[0.16,-4.8],[0.22,4.8],[0.28,-4.6],[0.70,4.6],[0.76,-4.6],[0.82,4.5]]) {
           const ring = new F(new _(2.35, 0.32, 10, 28), new P({ color: `#ff8ecb`, emissive: `#ffc8ef`, emissiveIntensity: 0.35 }));
           ring.rotation.x = Math.PI / 2; add(ring, at(ratio,lateral).setY(at(ratio,lateral).y + 2.3));
           const cloud = new F(new m(1.0, 1), new P({ color: `#ffffff`, transparent: !0, opacity: 0.9 })); cloud.scale.set(3.1, 0.42, 1.7); add(cloud, at(ratio,lateral));
@@ -2322,10 +2322,10 @@ var Y = class {
       let special = null;
       const progress = e.path === `main` ? e.s / this.main.length : e.s / this.short.length;
       const inZone = (from, to) => progress > from && progress < to && Math.abs(e.lateral) < e.half + 0.8;
-      if (this.mapId === `candy` && inZone(0.27, 0.34)) { t = Math.min(t, 0.72); n *= 0.72; special = `sticky`; }
-      if (this.mapId === `christmas` && inZone(0.46, 0.55)) { t = Math.min(t, 0.78); n *= 0.66; special = `ice`; }
-      if (this.mapId === `autumn` && inZone(0.66, 0.73)) { t = Math.min(t, 0.82); n *= 0.76; special = `leaves`; }
-      if (this.mapId === `cloud` && inZone(0.19, 0.26)) { t = Math.min(t, 0.8); n *= 0.74; special = `wind`; }
+      if (this.mapId === `candy` && (inZone(0.27, 0.36) || inZone(0.72, 0.80))) { t = Math.min(t, 0.68); n *= 0.68; special = `sticky`; }
+      if (this.mapId === `christmas` && (inZone(0.46, 0.58) || inZone(0.78, 0.85))) { t = Math.min(t, 0.70); n *= 0.58; special = `ice`; }
+      if (this.mapId === `autumn` && (inZone(0.18, 0.25) || inZone(0.66, 0.76))) { t = Math.min(t, 0.74); n *= 0.66; special = `leaves`; }
+      if (this.mapId === `cloud` && (inZone(0.19, 0.29) || inZone(0.68, 0.77))) { t = Math.min(t, 0.72); n *= 0.62; special = `wind`; }
       let r = !1;
       for (let t of this.pads) {
         if (t.path !== e.path) continue;
@@ -4329,7 +4329,7 @@ class CoinManager {
     this.coins = [];
   }
 }
-var bt = [0.99, 0.96, 0.93, 0.9, 0.87],
+var bt = [0.92, 0.84, 0.76, 0.68, 0.6],
   xt = class {
     renderer;
     input;
