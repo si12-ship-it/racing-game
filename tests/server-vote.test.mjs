@@ -167,7 +167,7 @@ test('health endpoint reports the existing protocol', async () => {
   assert.equal(response.status, 200)
   const health = await response.json()
   assert.equal(health.ok, true)
-  assert.equal(health.protocol, 'neon-nibble-rally.v1')
+  assert.equal(health.protocol, 'monggle-rally.v1')
   assert.equal(typeof health.rooms, 'number')
 })
 

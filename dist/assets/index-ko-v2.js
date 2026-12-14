@@ -1,4 +1,16 @@
 import { RaceLobby, MAPS } from "./raceLobby-v2.js";
+import {
+  SHOP_KARTS,
+  SHOP_ACCESSORIES,
+  SHOP_HAIR_COLORS,
+  SHOP_OUTFIT_COLORS,
+  STARTING_COINS,
+  calcRaceCoins,
+  getKartItem,
+  getAccessoryItem,
+  getHairColorItem,
+  getOutfitColorItem,
+} from "./shopCatalog.js";
 const __vite__mapDeps = (
   i,
   m = __vite__mapDeps,
@@ -3039,9 +3051,9 @@ var Ot = class {
     }
   },
   Mt = {
-    "game.title": `Neon Nibble Rally`,
-    "game.subtitle": `Neon Snack Street Night Run`,
-    "game.tagline": `Six tiny racers. Three laps. One glowing shortcut.`,
+    "game.title": `Monggle Rally`,
+    "game.subtitle": `Sunny Village Grand Prix`,
+    "game.tagline": `Six cute racers. Four sunny courses. Vote and race together!`,
     "boot.loading": `Warming up the engines`,
     "menu.race": `Race`,
     "menu.leaderboard": `Leaderboard`,
@@ -3176,15 +3188,29 @@ var Ot = class {
     "touch.item": `ITEM`,
     "touch.brake": `BRAKE`,
     "rotate.title": `Rotate your device`,
-    "rotate.body": `Neon Nibble Rally plays in landscape.`,
-    "credits.fonts": `Fonts: Sora, Figtree, Noto Sans SC (SIL OFL 1.1)`,
+    "rotate.body": `Monggle Rally plays in landscape.`,
+    "credits.fonts": `Fonts: Jua, Gowun Dodum, Sora, Figtree (SIL OFL 1.1)`,
+    "menu.shop": `Custom Shop`,
+    "shop.title": `Custom Shop`,
+    "shop.karts": `Racing Cars`,
+    "shop.accessories": `Accessories`,
+    "shop.equipped": `Equipped`,
+    "shop.equip": `Equip`,
+    "shop.buy": `Buy`,
+    "shop.notEnough": `Not enough coins! Finish higher to earn more.`,
+    "shop.bought": `Purchased & equipped {name}!`,
+    "results.coinsEarned": `Coins Earned`,
+    "results.placeCoins": `Placement Bonus`,
+    "results.trackCoins": `Track Coins`,
+    "results.totalCoins": `Balance`,
   },
   Nt = {
-    "game.title": `네온 스낵 랠리`,
+    "game.title": `몽글 레이싱`,
     "game.subtitle": `친구와 함께 떠나는 마을 그랑프리`,
     "game.tagline": `네 개의 마을, 여섯 레이서. 투표로 고르고 신나게 달려요!`,
     "boot.loading": `엔진 예열 중`,
     "menu.race": `경기 시작`,
+    "menu.shop": `꾸미기 상점`,
     "menu.leaderboard": `순위표`,
     "menu.settings": `설정`,
     "menu.resume": `경기 계속하기`,
@@ -3259,7 +3285,7 @@ var Ot = class {
     "hint.drift.keyboard": `코너를 돌 때 {shift}을(를) 길게 눌러 드리프트`,
     "hint.drift.gamepad": `코너를 돌 때 {rb}을(를) 길게 눌러 드리프트`,
     "hint.drift.touch": `코너를 돌 때 「드리프트」를 길게 누르세요`,
-    "hint.driftRelease": `홍이 환해질 때까지 드리프트한 뒤, 놓으면 가속해요`,
+    "hint.driftRelease": `불꽃이 환해질 때까지 드리프트한 뒤, 놓으면 가속해요`,
     "hint.crate": `선물 상자를 통과하면 아이템을 얻어요. E키로 사용하세요`,
     "hint.item.keyboard": `{space}키를 눌러 아이템 사용`,
     "hint.item.gamepad": `{x}을(를) 눌러 아이템 사용`,
@@ -3275,7 +3301,7 @@ var Ot = class {
     "tutorial.drift": `드리프트 (길게 누르기)`,
     "tutorial.item": `아이템 사용`,
     "tutorial.pause": `일시 정지`,
-    "tutorial.tip1": `코너에서 드리프트하세요. 홍이 파랑, 분홍, 금색 순으로 바뀌면 손을 떼어 가속하세요.`,
+    "tutorial.tip1": `코너에서 드리프트하세요. 불꽃이 파랑, 분홍, 금색 순으로 바뀌면 손을 떼어 가속하세요.`,
     "tutorial.tip2": `점프대에서 날아오를 때 공중에서 드리프트를 누르면 착지할 때 트릭 부스트를 얻어요.`,
     "results.title": `경기 결과`,
     "results.win": `우승!`,
@@ -3315,10 +3341,23 @@ var Ot = class {
     "prompt.back": `뒤로`,
     "touch.drift": `드리프트`,
     "touch.item": `아이템`,
+    "touch.ability": `능력`,
     "touch.brake": `브레이크`,
     "rotate.title": `가로 모드로 플레이하세요`,
-    "rotate.body": `네온 스낵 랠리는 가로 모드로 플레이해 주세요.`,
-    "credits.fonts": `글꼴: Sora, Figtree, Noto Sans KR (SIL OFL 1.1)`,
+    "rotate.body": `몽글 레이싱은 가로 모드로 플레이해 주세요.`,
+    "credits.fonts": `글꼴: 주아, 고운돋움, Sora, Figtree (SIL OFL 1.1)`,
+    "shop.title": `꾸미기 상점`,
+    "shop.karts": `레이싱카`,
+    "shop.accessories": `캐릭터 장신구`,
+    "shop.equipped": `장착 중`,
+    "shop.equip": `장착하기`,
+    "shop.buy": `구매`,
+    "shop.notEnough": `코인이 부족해요! 높은 순위로 완주해 코인을 모아 보세요.`,
+    "shop.bought": `{name} 구매 및 장착 완료!`,
+    "results.coinsEarned": `획득 코인`,
+    "results.placeCoins": `순위 보상`,
+    "results.trackCoins": `트랙 코인`,
+    "results.totalCoins": `보유 코인`,
   },
   Pt = { en: Mt, ko: Nt };
 function Ft(e) {
@@ -3356,6 +3395,7 @@ var Rt = {
     brake: [`KeyS`, `ArrowDown`],
     drift: [`ShiftLeft`, `ShiftRight`],
     item: [`KeyE`],
+    ability: [`KeyQ`],
     pause: [`Escape`, `KeyP`],
     confirm: [`Enter`, `NumpadEnter`],
     back: [],
@@ -3367,6 +3407,7 @@ var Rt = {
     brake: [6, 1],
     drift: [5, 4],
     item: [2, 3],
+    ability: [4],
     pause: [9],
     confirm: [0],
     back: [1],
@@ -3549,6 +3590,15 @@ function Wt() {
     tutorialDone: !1,
     playerName: `PLAYER`,
     character: `hamster`,
+    coins: STARTING_COINS,
+    ownedKarts: [`default`],
+    ownedAccessories: [`none`],
+    ownedHairColors: [`default`],
+    ownedOutfitColors: [`default`],
+    equippedHairColor: `default`,
+    equippedOutfitColor: `default`,
+    equippedKart: `default`,
+    equippedAccessory: `none`,
     leaderboard: [],
   };
 }
@@ -3597,6 +3647,32 @@ function qt(e) {
       typeof n.character == `string` && /^[a-z]{2,16}$/.test(n.character)
         ? n.character
         : t.character,
+    coins:
+      typeof n.coins == `number` && Number.isFinite(n.coins) && n.coins >= 0
+        ? Math.floor(n.coins)
+        : t.coins,
+    ownedKarts: Array.isArray(n.ownedKarts)
+      ? [...new Set([`default`, ...n.ownedKarts.filter((x) => typeof x == `string`)])]
+      : t.ownedKarts,
+    ownedAccessories: Array.isArray(n.ownedAccessories)
+      ? [...new Set([`none`, ...n.ownedAccessories.filter((x) => typeof x == `string`)])]
+      : t.ownedAccessories,
+    ownedHairColors: Array.isArray(n.ownedHairColors)
+      ? [...new Set([`default`, ...n.ownedHairColors.filter((x) => typeof x == `string`)])]
+      : t.ownedHairColors,
+    ownedOutfitColors: Array.isArray(n.ownedOutfitColors)
+      ? [...new Set([`default`, ...n.ownedOutfitColors.filter((x) => typeof x == `string`)])]
+      : t.ownedOutfitColors,
+    equippedHairColor: typeof n.equippedHairColor == `string` && SHOP_HAIR_COLORS.some((x) => x.id === n.equippedHairColor) ? n.equippedHairColor : t.equippedHairColor,
+    equippedOutfitColor: typeof n.equippedOutfitColor == `string` && SHOP_OUTFIT_COLORS.some((x) => x.id === n.equippedOutfitColor) ? n.equippedOutfitColor : t.equippedOutfitColor,
+    equippedKart:
+      typeof n.equippedKart == `string` && SHOP_KARTS.some((k) => k.id === n.equippedKart)
+        ? n.equippedKart
+        : t.equippedKart,
+    equippedAccessory:
+      typeof n.equippedAccessory == `string` && SHOP_ACCESSORIES.some((a) => a.id === n.equippedAccessory)
+        ? n.equippedAccessory
+        : t.equippedAccessory,
     leaderboard: r
       .filter(
         (e) =>
@@ -3665,6 +3741,7 @@ var Xt = class {
       <div class="stick" data-stick><div class="stick-track"><span>◀</span><span>▶</span></div><div class="stick-knob" data-knob></div></div>
       <div class="tbtns">
         <button class="tbtn tbtn-item" data-a="item"><span data-l="touch.item"></span></button>
+        <button class="tbtn tbtn-ability" data-a="ability"><span data-l="touch.ability"></span></button>
         <button class="tbtn tbtn-brake" data-a="brake"><span data-l="touch.brake"></span></button>
         <button class="tbtn tbtn-drift" data-a="drift"><span data-l="touch.drift"></span></button>
       </div>`),
@@ -3746,6 +3823,7 @@ var Xt = class {
   V = [
     {
       id: `hamster`,
+      ability: { ko: `간식 대시`, en: `Snack Dash`, color: `#ffb347` },
       stats: { speed: 3, accel: 4, handling: 3, weight: 3 },
       fur: `#f5a54a`,
       furDark: `#c9772e`,
@@ -3756,6 +3834,7 @@ var Xt = class {
     },
     {
       id: `hedgehog`,
+      ability: { ko: `가시 가드`, en: `Spike Guard`, color: `#59dfbd` },
       stats: { speed: 3, accel: 3, handling: 5, weight: 2 },
       fur: `#a5714d`,
       furDark: `#5b3a2a`,
@@ -3766,6 +3845,7 @@ var Xt = class {
     },
     {
       id: `sloth`,
+      ability: { ko: `느긋한 순항`, en: `Steady Cruise`, color: `#a98cff` },
       stats: { speed: 5, accel: 1, handling: 3, weight: 4 },
       fur: `#9d8b76`,
       furDark: `#5d4f43`,
@@ -3776,6 +3856,7 @@ var Xt = class {
     },
     {
       id: `redpanda`,
+      ability: { ko: `꼬리 범퍼`, en: `Tail Bump`, color: `#ff9f43` },
       stats: { speed: 4, accel: 3, handling: 2, weight: 4 },
       fur: `#d9612f`,
       furDark: `#6e2a1a`,
@@ -3786,6 +3867,7 @@ var Xt = class {
     },
     {
       id: `bunny`,
+      ability: { ko: `구름 점프`, en: `Cloud Hop`, color: `#74d6ff` },
       stats: { speed: 2, accel: 5, handling: 4, weight: 2 },
       fur: `#f7f1f5`,
       furDark: `#d9c6d3`,
@@ -3796,6 +3878,7 @@ var Xt = class {
     },
     {
       id: `frog`,
+      ability: { ko: `연못 스킵`, en: `Pond Skip`, color: `#8be06e` },
       stats: { speed: 3, accel: 3, handling: 3, weight: 4 },
       fur: `#6fcf5a`,
       furDark: `#3c8f3a`,
@@ -3994,6 +4077,8 @@ var J = {
     trophy: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10v3a5 5 0 0 1-10 0z" /><path d="M7 5H4v1a3 3 0 0 0 3 3M17 5h3v1a3 3 0 0 1-3 3" fill="none" stroke="currentColor" stroke-width="2"/><rect x="10.5" y="11" width="3" height="5"/><rect x="7" y="16" width="10" height="3" rx="1"/></svg>`,
     flag: `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="3" width="2" height="18" rx="1"/><path d="M6 4h13l-3 4 3 4H6z"/></svg>`,
     gear: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7zm8.4 4.6-1.8.4a7 7 0 0 1-.7 1.7l1 1.6-1.9 1.9-1.6-1a7 7 0 0 1-1.7.7l-.4 1.8h-2.6l-.4-1.8a7 7 0 0 1-1.7-.7l-1.6 1-1.9-1.9 1-1.6a7 7 0 0 1-.7-1.7l-1.8-.4v-2.6l1.8-.4a7 7 0 0 1 .7-1.7l-1-1.6 1.9-1.9 1.6 1a7 7 0 0 1 1.7-.7l.4-1.8h2.6l.4 1.8a7 7 0 0 1 1.7.7l1.6-1 1.9 1.9-1 1.6a7 7 0 0 1 .7 1.7l1.8.4z"/></svg>`,
+    shop: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9l1.5-5h13L20 9v2a3 3 0 0 1-5 2.2A3 3 0 0 1 12 14a3 3 0 0 1-3-.8A3 3 0 0 1 4 11V9zm2 6h12v5a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1v-5z"/></svg>`,
+    coin: `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5" fill="#ffd43b" stroke="#3c2246" stroke-width="2.2"/><circle cx="12" cy="12" r="5.5" fill="#fff2a6"/><path d="M12 8.2l1.2 2.4 2.6.4-1.9 1.8.5 2.6L12 14.1l-2.4 1.3.5-2.6-1.9-1.8 2.6-.4z" fill="#f59f00"/></svg>`,
   },
   X = (e) => {
     let t = document.createElement(`template`);
@@ -4023,6 +4108,10 @@ var J = {
     portraits = new Map();
     selected;
     settingsReturn = `title`;
+    shopReturn = `title`;
+    shopTab = `kart`;
+    shopToastMsg = ``;
+    lastReward = null;
     outline;
     mapBounds = { minX: 0, maxX: 1, minZ: 0, maxZ: 1 };
     mapCanvas;
@@ -4073,7 +4162,7 @@ var J = {
       (e(
         `boot`,
         X(
-          `<section><div class="logo boot-logo"><span class="logo-main" data-i18n="game.title"></span></div><div class="boot-bar"><i></i></div><p class="boot-label" data-i18n="boot.loading"></p></section>`,
+          `<section><img class="boot-icon" src="./assets/share/favicon.png" alt="" width="88" height="88" onerror="this.style.display='none'"><div class="logo boot-logo"><span class="logo-main" data-i18n="game.title"></span></div><div class="boot-bar"><i></i></div><p class="boot-label" data-i18n="boot.loading"></p></section>`,
         ),
       ),
         e(
@@ -4082,9 +4171,11 @@ var J = {
         <div class="title-wrap">
           <div class="logo"><span class="logo-kicker" data-i18n="game.subtitle"></span><span class="logo-main" data-i18n="game.title"></span><span class="logo-sub">사탕 · 크리스마스 · 가을 · 구름</span></div>
           <p class="tagline" data-i18n="game.tagline"></p>
+          <div class="coin-pill" data-coin-balance></div>
           <nav class="menu">
             <button class="btn btn-primary btn-big" data-nav data-act="race">${Y.flag}<span data-i18n="menu.race"></span></button>
             <button class="btn" data-nav data-act="online">${Y.flag}<span>${this.i18n.locale === `ko` ? `친구와 플레이` : `Play with friends`}</span></button>
+            <button class="btn btn-gold" data-nav data-act="shop">${Y.shop}<span data-i18n="menu.shop"></span></button>
             <button class="btn" data-nav data-act="leaderboard">${Y.trophy}<span data-i18n="menu.leaderboard"></span></button>
             <button class="btn" data-nav data-act="settings">${Y.gear}<span data-i18n="menu.settings"></span></button>
           </nav>
@@ -4105,6 +4196,17 @@ var J = {
         <div class="select-info panel" data-info></div>
         <div class="select-actions">
           <button class="btn" data-nav data-act="back"><span data-i18n="menu.back"></span></button>
+          <button class="btn btn-gold" data-nav data-act="shop">${Y.shop}<span data-i18n="menu.shop"></span></button>
+          <button class="btn btn-primary btn-big" data-nav data-act="start">${Y.flag}<span data-i18n="menu.start"></span></button>
+        </div>
+      </section>`),
+        ),
+        e(
+          `shop`,
+          X(`<section>
+        <div class="shop-left panel" data-shop></div>
+        <div class="shop-actions">
+          <button class="btn" data-nav data-act="back"><span data-i18n="menu.back"></span></button>
           <button class="btn btn-primary btn-big" data-nav data-act="start">${Y.flag}<span data-i18n="menu.start"></span></button>
         </div>
       </section>`),
@@ -4119,11 +4221,13 @@ var J = {
           <div class="place" data-place><b data-place-num>1</b><span data-place-suf></span></div>
           <div class="lapbox"><span class="lap-label" data-i18n="hud.lap"></span><b data-lap>1/3</b></div>
           <div class="timebox" data-time>0:00.00</div>
+          <div class="hud-coinbox">${Y.coin}<b data-hud-coins>0</b></div>
         </div>
         <div class="hud-tr">
           <div class="itemslot" data-itemslot><div class="item-icon" data-item-icon></div></div>
           <div class="item-name" data-item-name></div>
           <div class="item-key" data-item-key></div>
+          <div class="abilityslot" data-abilityslot><b data-ability-name></b><span data-ability-key>Q 능력</span></div>
         </div>
         <button class="pausebtn" data-act="pause" aria-label="일시 정지">${Y.pause}</button>
         <div class="hud-bl"><canvas class="minimap" data-minimap width="220" height="220"></canvas></div>
@@ -4193,6 +4297,33 @@ var J = {
         case `online`:
           (this.audio.play(n), this.actions.online());
           break;
+        case `shop`:
+          (this.audio.play(n),
+            (this.shopReturn = this.screen === `results` ? `title` : this.screen),
+            (this.shopToastMsg = ``),
+            this.actions.openShop?.(this.selected),
+            this.renderShop(),
+            this.show(`shop`));
+          break;
+        case `shop-tab`:
+          (this.audio.play(`uiMove`),
+            (this.shopTab = t.dataset.tab || `kart`),
+            (this.shopToastMsg = ``),
+            this.renderShop());
+          break;
+        case `shop-char`:
+          (this.audio.play(`uiMove`),
+            (this.selected = t.dataset.id),
+            this.save.update({ character: this.selected }),
+            this.actions.selectChanged(this.selected),
+            this.renderShop());
+          break;
+        case `shop-item`:
+          this.handleShopItem(t.dataset.kind, t.dataset.id);
+          break;
+        case `style-color`:
+          this.handleStyleColor(t.dataset.kind, t.dataset.id);
+          break;
         case `leaderboard`:
           (this.audio.play(n), this.renderBoard(), this.show(`leaderboard`));
           break;
@@ -4243,6 +4374,11 @@ var J = {
         case `settings`:
           this.show(this.settingsReturn);
           break;
+        case `shop`:
+          this.shopReturn === `select`
+            ? this.show(`select`)
+            : this.actions.backToTitle();
+          break;
         case `leaderboard`:
           this.show(`title`);
           break;
@@ -4261,6 +4397,7 @@ var J = {
         e === `title` && this.refreshTitle(),
         e === `settings` && this.refreshSettings(),
         e === `select` && this.pick(this.selected, !0),
+        e === `shop` && this.renderShop(),
         e === `hud` &&
           ((this.lastPlace = 0),
           (this.q(`hud`, `[data-banner]`).className = `banner`)),
@@ -4316,7 +4453,161 @@ var J = {
       let e = this.save.data.leaderboard[0],
         t = this.q(`title`, `[data-best]`);
       ((t.textContent = e ? this.t(`menu.best`, { time: G(e.time) }) : ``),
+        this.refreshCoinBadges(),
         this.prompts());
+    }
+    refreshCoinBadges() {
+      const c = this.save.data.coins ?? STARTING_COINS;
+      for (const el of this.root.querySelectorAll(`[data-coin-balance]`)) {
+        el.innerHTML = `${Y.coin}<span>${c.toLocaleString()}</span><small>코인</small>`;
+      }
+    }
+    handleShopItem(kind, id) {
+      const isKart = kind === `kart`;
+      const list = isKart ? SHOP_KARTS : SHOP_ACCESSORIES;
+      const item = list.find((x) => x.id === id);
+      if (!item) return;
+      const ownedKey = isKart ? `ownedKarts` : `ownedAccessories`;
+      const equipKey = isKart ? `equippedKart` : `equippedAccessory`;
+      const owned = this.save.data[ownedKey] || [];
+      const lang = this.i18n.locale === `en` ? `en` : `ko`;
+      const label = item.name[lang] || item.name.ko;
+      if (owned.includes(id)) {
+        this.save.update({ [equipKey]: id });
+        this.audio.play(`uiSelect`);
+        this.shopToastMsg = lang === `ko` ? `${label} 장착!` : `Equipped ${label}!`;
+        this.actions.loadoutChanged?.({
+          kart: this.save.data.equippedKart,
+          accessory: this.save.data.equippedAccessory,
+          hairColor: this.save.data.equippedHairColor,
+          outfitColor: this.save.data.equippedOutfitColor,
+        });
+        this.renderShop();
+        return;
+      }
+      const coins = this.save.data.coins ?? 0;
+      if (coins < item.price) {
+        this.audio.play(`uiBack`);
+        this.shopToastMsg = this.t(`shop.notEnough`);
+        this.renderShop();
+        return;
+      }
+      this.save.update({
+        coins: coins - item.price,
+        [ownedKey]: [...owned, id],
+        [equipKey]: id,
+      });
+      this.audio.play(`coin`);
+      this.shopToastMsg = this.t(`shop.bought`, { name: label });
+      this.actions.loadoutChanged?.({
+        kart: this.save.data.equippedKart,
+        accessory: this.save.data.equippedAccessory,
+      });
+      this.refreshCoinBadges();
+      this.renderShop();
+    }
+    handleStyleColor(kind, id) {
+      const isHair = kind === `hair`;
+      const list = isHair ? SHOP_HAIR_COLORS : SHOP_OUTFIT_COLORS;
+      const item = list.find((x) => x.id === id);
+      if (!item) return;
+      const ownedKey = isHair ? `ownedHairColors` : `ownedOutfitColors`;
+      const equipKey = isHair ? `equippedHairColor` : `equippedOutfitColor`;
+      const owned = this.save.data[ownedKey] || [];
+      const lang = this.i18n.locale === `en` ? `en` : `ko`;
+      const label = item.name[lang] || item.name.ko;
+      if (owned.includes(id)) {
+        this.save.update({ [equipKey]: id });
+        this.actions.loadoutChanged?.({ kart: this.save.data.equippedKart, accessory: this.save.data.equippedAccessory, hairColor: this.save.data.equippedHairColor, outfitColor: this.save.data.equippedOutfitColor });
+        this.shopToastMsg = lang === `ko` ? `${label} 장착!` : `Equipped ${label}!`;
+        this.renderShop();
+        return;
+      }
+      const coins = this.save.data.coins ?? 0;
+      if (coins < item.price) { this.shopToastMsg = this.t(`shop.notEnough`); this.renderShop(); return; }
+      this.save.update({ coins: coins - item.price, [ownedKey]: [...owned, id], [equipKey]: id });
+      this.actions.loadoutChanged?.({ kart: this.save.data.equippedKart, accessory: this.save.data.equippedAccessory, hairColor: this.save.data.equippedHairColor, outfitColor: this.save.data.equippedOutfitColor });
+      this.shopToastMsg = this.t(`shop.bought`, { name: label });
+      this.refreshCoinBadges();
+      this.renderShop();
+    }
+    renderShop() {
+      const container = this.screens.get(`shop`)?.querySelector(`[data-shop]`);
+      if (!container) return;
+      const lang = this.i18n.locale === `en` ? `en` : `ko`;
+      const isKart = this.shopTab === `kart`;
+      const isStyle = this.shopTab === `style`;
+      const list = isKart ? SHOP_KARTS : SHOP_ACCESSORIES;
+      const owned = isKart ? this.save.data.ownedKarts : this.save.data.ownedAccessories;
+      const equipped = isKart ? this.save.data.equippedKart : this.save.data.equippedAccessory;
+      const coins = this.save.data.coins ?? 0;
+      const charBtns = V.map((c) => {
+        const art = this.portraits.get(c.id);
+        return `<button type="button" class="shop-char${c.id === this.selected ? ` on` : ``}" data-act="shop-char" data-id="${c.id}" style="--c:${c.ui}" title="${Z(this.t(`char.${c.id}.name`))}">${art ? `<img src="${art}" alt="">` : ``}</button>`;
+      }).join(``);
+      const colorCards = (kind, items, ownedIds, equippedId) => items.map((item) => {
+        const has = ownedIds.includes(item.id), on = equippedId === item.id;
+        const canBuy = !has && coins >= item.price;
+        const nm = item.name[lang] || item.name.ko;
+        const ds = item.desc[lang] || item.desc.ko;
+        const status = on ? this.t(`shop.equipped`) : has ? this.t(`shop.equip`) : `${item.price} 코인`;
+        return `<button type="button" class="shop-item style-item${on ? ` equipped` : has ? ` owned` : canBuy ? ` affordable` : ` locked`}" data-nav data-act="style-color" data-kind="${kind}" data-id="${item.id}" style="--sw:${item.swatch}"><span class="shop-swatch"></span><span class="shop-meta"><strong>${Z(nm)}</strong><small>${Z(ds)}</small></span><span class="shop-status">${!has ? Y.coin : ``}<span>${Z(status)}</span></span></button>`;
+      }).join(``);
+      const cards = list.map((item) => {
+        const has = owned.includes(item.id);
+        const on = equipped === item.id;
+        const canBuy = !has && coins >= item.price;
+        const nm = item.name[lang] || item.name.ko;
+        const ds = item.desc[lang] || item.desc.ko;
+        const statusText = on
+          ? this.t(`shop.equipped`)
+          : has
+            ? this.t(`shop.equip`)
+            : `${item.price} 코인`;
+        return `<button type="button" class="shop-item${on ? ` equipped` : has ? ` owned` : canBuy ? ` affordable` : ` locked`}" data-nav data-act="shop-item" data-kind="${isKart ? `kart` : `acc`}" data-id="${item.id}" style="--sw:${item.swatch}">
+          <span class="shop-swatch"></span>
+          <span class="shop-meta"><strong>${Z(nm)}</strong><small>${Z(ds)}</small></span>
+          <span class="shop-status">${!has ? Y.coin : ``}<span>${Z(statusText)}</span></span>
+        </button>`;
+      }).join(``);
+      const styleCards = `<div class="style-section"><h3>헤어 컬러</h3><div class="shop-grid">${colorCards(`hair`, SHOP_HAIR_COLORS, this.save.data.ownedHairColors || [`default`], this.save.data.equippedHairColor || `default`)}</div></div><div class="style-section"><h3>의상 컬러</h3><div class="shop-grid">${colorCards(`outfit`, SHOP_OUTFIT_COLORS, this.save.data.ownedOutfitColors || [`default`], this.save.data.equippedOutfitColor || `default`)}</div></div>`;
+      container.innerHTML = `
+        <div class="shop-head">
+          <h2 class="panel-title">${Z(this.t(`shop.title`))}</h2>
+          <div class="coin-pill" data-coin-balance>${Y.coin}<span>${coins.toLocaleString()}</span><small>코인</small></div>
+        </div>
+        <div class="shop-chars" role="group" aria-label="미리보기 캐릭터">${charBtns}</div>
+        <div class="shop-preview-card" data-shop-preview><strong>3D 미리보기</strong><span>아이템에 올리면 오른쪽 쇼룸에서 차량과 장신구가 바로 바뀝니다.</span></div>
+        <div class="shop-tabs">
+          <button type="button" class="shop-tab${isKart ? ` on` : ``}" data-act="shop-tab" data-tab="kart">${Z(this.t(`shop.karts`))} (${SHOP_KARTS.length})</button>
+          <button type="button" class="shop-tab${!isKart && !isStyle ? ` on` : ``}" data-act="shop-tab" data-tab="acc">${Z(this.t(`shop.accessories`))} (${SHOP_ACCESSORIES.length})</button>
+          <button type="button" class="shop-tab${isStyle ? ` on` : ``}" data-act="shop-tab" data-tab="style">스타일</button>
+        </div>
+        ${isStyle ? styleCards : `<div class="shop-grid">${cards}</div>`}
+        <p class="shop-toast" role="status">${Z(this.shopToastMsg)}</p>
+      `;
+      const preview = (kind, id) => {
+        const loadout = { kart: this.save.data.equippedKart, accessory: this.save.data.equippedAccessory, hairColor: this.save.data.equippedHairColor, outfitColor: this.save.data.equippedOutfitColor };
+        loadout[kind === `kart` ? `kart` : `accessory`] = id;
+        this.actions.loadoutPreview?.(loadout);
+        const item = (kind === `kart` ? SHOP_KARTS : SHOP_ACCESSORIES).find((x) => x.id === id);
+        const card = container.querySelector(`[data-shop-preview]`);
+        if (card && item) card.innerHTML = `<strong>3D 미리보기 · ${Z(item.name[lang] || item.name.ko)}</strong><span>${Z(item.desc[lang] || item.desc.ko)}</span>`;
+      };
+      container.querySelectorAll(`[data-act="shop-item"]`).forEach((el) => {
+        el.addEventListener(`mouseenter`, () => preview(el.dataset.kind, el.dataset.id));
+        el.addEventListener(`focus`, () => preview(el.dataset.kind, el.dataset.id));
+      });
+      container.querySelectorAll(`[data-act="style-color"]`).forEach((el) => {
+        const previewStyle = () => {
+          const loadout = { kart: this.save.data.equippedKart, accessory: this.save.data.equippedAccessory, hairColor: el.dataset.kind === `hair` ? el.dataset.id : this.save.data.equippedHairColor, outfitColor: el.dataset.kind === `outfit` ? el.dataset.id : this.save.data.equippedOutfitColor };
+          this.actions.loadoutPreview?.(loadout);
+          const item = (el.dataset.kind === `hair` ? SHOP_HAIR_COLORS : SHOP_OUTFIT_COLORS).find((x) => x.id === el.dataset.id);
+          const card = container.querySelector(`[data-shop-preview]`);
+          if (card && item) card.innerHTML = `<strong>3D 미리보기 · ${Z(item.name[lang] || item.name.ko)}</strong><span>${Z(item.desc[lang] || item.desc.ko)}</span>`;
+        };
+        el.addEventListener(`mouseenter`, previewStyle); el.addEventListener(`focus`, previewStyle);
+      });
     }
     prompts() {
       let e = this.input.method,
@@ -4368,7 +4659,9 @@ var J = {
       ((this.q(`select`, `[data-info]`).innerHTML = `
       <div class="info-head" style="--c:${n.ui}"><h3>${Z(this.t(`char.${e}.name`))}</h3><span class="tag">${Z(this.t(`char.${e}.species`))}</span></div>
       <p class="blurb">${Z(this.t(`char.${e}.blurb`))}</p>
-      ${r(`stat.speed`, n.stats.speed)}${r(`stat.accel`, n.stats.accel)}${r(`stat.handling`, n.stats.handling)}${r(`stat.weight`, n.stats.weight)}`),
+      <div class="ability-card" style="--ability:${n.ability.color}"><span>능력</span><b>${Z(n.ability[this.i18n.locale === `en` ? `en` : `ko`])}</b><small>레이싱 중 Q 또는 능력 버튼으로 사용</small></div>
+      ${r(`stat.speed`, n.stats.speed)}${r(`stat.accel`, n.stats.accel)}${r(`stat.handling`, n.stats.handling)}${r(`stat.weight`, n.stats.weight)}
+      <div class="loadout-chip">${Y.coin}<span>${(this.save.data.coins ?? 0).toLocaleString()} 코인</span> · <b>${Z(getKartItem(this.save.data.equippedKart).name[this.i18n.locale === `en` ? `en` : `ko`])}</b> / <b>${Z(getAccessoryItem(this.save.data.equippedAccessory).name[this.i18n.locale === `en` ? `en` : `ko`])}</b></div>`),
         this.save.update({ character: e }),
         this.actions.selectChanged(e));
     }
@@ -4497,6 +4790,11 @@ var J = {
       return this.t(`hud.place.${e}`);
     }
     showResults(e) {
+      const reward = calcRaceCoins(e.place, e.trackCoins || 0);
+      const newBalance = (this.save.data.coins ?? STARTING_COINS) + reward.totalCoins;
+      this.save.update({ coins: newBalance });
+      this.lastReward = { ...reward, balance: newBalance };
+      this.refreshCoinBadges();
       ((this.result = e),
         (this.resultSaved = !1),
         this.renderResults(e),
@@ -4533,6 +4831,7 @@ var J = {
         <div class="res-badge"><b>${e.place}</b><span>${Z(this.i18n.locale === `en` ? un(e.place) : ``)}</span></div>
         <h2 class="res-head">${Z(t)}</h2>
         <div class="res-stats"><div><span>${Z(this.t(`results.time`))}</span><b class="mono">${G(e.time)}</b></div><div><span>${Z(this.t(`results.bestLap`))}</span><b class="mono">${e.bestLap ? G(e.bestLap) : `—`}</b></div></div>
+        ${this.lastReward ? `<div class="res-coins"><div class="res-coins-top">${Y.coin}<strong>+${this.lastReward.totalCoins} ${Z(this.t(`results.coinsEarned`))}</strong></div><div class="res-coins-break"><span>${Z(this.t(`results.placeCoins`))} +${this.lastReward.placeCoins}</span><span>${Z(this.t(`results.trackCoins`))} +${this.lastReward.bonusCoins}</span><span>${Z(this.t(`results.totalCoins`))} ${this.lastReward.balance.toLocaleString()}</span></div></div>` : ``}
         <div class="res-save" data-save>
           <label><span>${Z(this.t(`results.name`))}</span><input type="text" maxlength="16" data-nav data-name value="${Z(this.save.data.playerName)}"></label>
           <button class="btn btn-small" data-nav data-act="save-name">${Z(this.t(`results.save`))}</button>
@@ -4541,6 +4840,7 @@ var J = {
         <p class="res-online" data-online>${Z(this.onlineMessage)}</p>
         <div class="res-actions">
           <button class="btn btn-primary" data-nav data-act="again"><span>${Z(this.t(`menu.again`))}</span></button>
+          <button class="btn btn-gold" data-nav data-act="shop">${Y.shop}<span>${Z(this.t(`menu.shop`))}</span></button>
           <button class="btn" data-nav data-act="change"><span>${Z(this.t(`menu.change`))}</span></button>
           <button class="btn" data-nav data-act="title"><span>${Z(this.t(`menu.title`))}</span></button>
         </div>
@@ -4601,6 +4901,7 @@ var J = {
       }
       ((this.q(`hud`, `[data-lap]`).textContent = `${e.lap}/${e.laps}`),
         (this.q(`hud`, `[data-time]`).textContent = G(e.time)),
+        (this.q(`hud`, `[data-hud-coins]`).textContent = String((e.trackCoins || 0) * 5)),
         (this.q(`hud`, `[data-speed]`).textContent = String(
           Math.round(e.speed * 3.6),
         )));
@@ -4639,6 +4940,16 @@ var J = {
             (o.innerHTML = ``)),
         (r.dataset.item = e.rolling ? `` : (e.item ?? ``)),
         r.classList.toggle(`shielded`, e.shield > 0));
+      const abilitySlot = this.q(`hud`, `[data-abilityslot]`);
+      if (abilitySlot) {
+        const abilityName = this.q(`hud`, `[data-ability-name]`);
+        const abilityKey = this.q(`hud`, `[data-ability-key]`);
+        abilityName.textContent = e.ability?.[this.i18n.locale === `en` ? `en` : `ko`] || ``;
+        abilityKey.textContent = e.abilityReady ? (this.input.method === `touch` ? `사용 가능` : `Q 능력`) : `${e.abilityCooldown.toFixed(1)}초`;
+        abilitySlot.style.setProperty(`--ability`, e.ability?.color || `#ffd45c`);
+        abilitySlot.classList.toggle(`ready`, !!e.abilityReady);
+        abilitySlot.style.setProperty(`--charge`, String(e.abilityReady ? 1 : Math.max(0, 1 - e.abilityCooldown / (e.ability?.cooldown || 10))));
+      }
       let s = this.q(`hud`, `[data-drift]`);
       (s.classList.toggle(`on`, e.drifting),
         (s.dataset.tier = String(e.driftTier)),
@@ -5196,17 +5507,19 @@ var gn = class {
       this.socket?.readyState === WebSocket.OPEN &&
         this.socket.send(JSON.stringify(e));
     }
-    async create(e, t) {
+    async create(e, t, kart = `default`, accessory = `none`) {
       (await this.connect(),
-        this.send({ type: `room.create`, name: e, character: t }));
+        this.send({ type: `room.create`, name: e, character: t, kart, accessory }));
     }
-    async join(e, t, n) {
+    async join(e, t, n, kart = `default`, accessory = `none`) {
       (await this.connect(),
         this.send({
           type: `room.join`,
           roomCode: e.trim().toUpperCase(),
           name: t,
           character: n,
+          kart,
+          accessory,
           resumeToken: this.resumeToken || void 0,
         }));
     }
@@ -5303,7 +5616,7 @@ async function bn() {
     o = new Ot(),
     s = hn({
       identity: `guest`,
-      boardId: `neon-street-v1`,
+      boardId: `monggle-rally-v1`,
       rulesVersion: `v1`,
     }),
     c = new gn(),
@@ -5359,14 +5672,12 @@ async function bn() {
     b = (e) => {
       p.then(async () => {
         if (!d) {
-          f && S.onlineNotice(`온라인 순위표를 이용할 수 없어요: ${f}`);
           return;
         }
         let t = Math.round(e * 1e3),
           n = await s.submitRun(d, t, t);
         if (!n.ok) {
-          ((f = n.error),
-            S.onlineNotice(`온라인 순위표를 이용할 수 없어요: ${n.error}`));
+          f = n.error;
           return;
         }
         (n.value.leaderboard.ok &&
@@ -5429,12 +5740,24 @@ async function bn() {
     S = new fn(document.getElementById(`ui`), r, n, a, i, {
       race: () => {
         m = !1; g = void 0; c.close();
-        (a.unlock(), l?.showSelect(n.data.character), S.show(`select`));
+        (a.unlock(),
+          l?.showSelect(n.data.character, { kart: n.data.equippedKart, accessory: n.data.equippedAccessory, hairColor: n.data.equippedHairColor, outfitColor: n.data.equippedOutfitColor }),
+          S.show(`select`));
       },
       online: () => {
         ee();
       },
-      selectChanged: (e) => l?.showSelect(e),
+      openShop: (charId) => {
+        a.unlock();
+        l?.showSelect(charId || n.data.character, { kart: n.data.equippedKart, accessory: n.data.equippedAccessory, hairColor: n.data.equippedHairColor, outfitColor: n.data.equippedOutfitColor });
+      },
+      loadoutChanged: (loadout) => {
+        l?.setLoadout(loadout);
+      },
+      loadoutPreview: (loadout) => {
+        l?.setLoadout(loadout);
+      },
+      selectChanged: (e) => l?.showSelect(e, { kart: n.data.equippedKart, accessory: n.data.equippedAccessory, hairColor: n.data.equippedHairColor, outfitColor: n.data.equippedOutfitColor }),
       startRace: (e) => {
         u=e; n.update({character:e});
         lobby.open(`solo`,e);
@@ -5445,7 +5768,7 @@ async function bn() {
       quit: re,
       again: () => { if (m) { re(); ee(); } else lobby.open(`solo`,u); },
       change: () => {
-        re(); (l?.showSelect(u), S.show(`select`));
+        re(); (l?.showSelect(u, { kart: n.data.equippedKart, accessory: n.data.equippedAccessory, hairColor: n.data.equippedHairColor, outfitColor: n.data.equippedOutfitColor }), S.show(`select`));
       },
       skipIntro: () => l?.skipIntro(),
       settings: (e) => {
@@ -5527,6 +5850,7 @@ async function bn() {
         placeChange: (e) => S.placeChange(e),
         itemReady: (e) => S.itemReady(e),
         toast: (e, t) => S.toast(e, t),
+        trackChanged: (outline) => S.setTrackOutline(outline),
         finished: (e) => {
           S.showResults(e); if (!m) b(e.time);
         },
@@ -5534,6 +5858,7 @@ async function bn() {
       n.data.quality,
       le,
     )),
+    l.setLoadout({ kart: n.data.equippedKart, accessory: n.data.equippedAccessory, hairColor: n.data.equippedHairColor, outfitColor: n.data.equippedOutfitColor }),
     g && l.syncOnlinePlayers(g.players, c.playerId),
     _(n.data),
     S.setTrackOutline(l.track.outline(4)));

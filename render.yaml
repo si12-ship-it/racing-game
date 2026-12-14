@@ -1,7 +1,7 @@
 services:
   - type: web
     runtime: node
-    name: neon-nibble-rally
+    name: monggle-rally
     plan: free
     buildCommand: npm ci
     startCommand: npm start

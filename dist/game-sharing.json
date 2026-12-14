@@ -1,32 +1,11 @@
 {
   "schemaVersion": 2,
-  "publicationOrigin": "https://neonnibble-wcqnre5s.manus.game",
-  "title": "네온 스낵 랠리",
-  "description": "네 가지 마을을 투표로 고르고, 개성 넘치는 여섯 레이서로 세 바퀴를 달려요.",
+  "title": "몽글 레이싱 · 마을 그랑프리",
+  "description": "네 가지 마을의 고유한 3D 지형과 코스를 투표로 고르고, 귀여운 동물 레이서와 코인 상점으로 나만의 카트를 꾸며 달려요.",
   "defaultCaptions": {
-    "x": "네온 스낵 랠리 — 사탕·크리스마스·가을·구름마을! 친구들과 투표하고 함께 달려요.",
-    "facebook": "네온 스낵 랠리 — 사탕·크리스마스·가을·구름마을! 친구들과 투표하고 함께 달려요.",
-    "reddit": "네온 스낵 랠리 — 사탕·크리스마스·가을·구름마을! 친구들과 투표하고 함께 달려요.",
-    "discord": "네온 스낵 랠리 — 사탕·크리스마스·가을·구름마을! 친구들과 투표하고 함께 달려요."
-  },
-  "assets": {
-    "og": {
-      "digest": "sha256:53cb6687d263a9a2ccdd5ed10d5fbd9aadb77ae64ed15436032e3683930b8aec",
-      "path": "share/53cb6687d263a9a2ccdd5ed10d5fbd9aadb77ae64ed15436032e3683930b8aec.png",
-      "mime": "image/png",
-      "width": 2368,
-      "height": 1776,
-      "sizeBytes": 5810594,
-      "sourcePath": "assets/share/og.png"
-    },
-    "favicon": {
-      "digest": "sha256:aef68837fb3a6f0d3cd8a8cf35b8fb6f8d88e9f9931cab423f75ccf6363ae2e7",
-      "path": "share/aef68837fb3a6f0d3cd8a8cf35b8fb6f8d88e9f9931cab423f75ccf6363ae2e7.png",
-      "mime": "image/png",
-      "width": 256,
-      "height": 256,
-      "sizeBytes": 60095,
-      "sourcePath": "assets/share/favicon.png"
-    }
+    "x": "몽글 레이싱 — 사탕·크리스마스·가을·구름마을! 친구들과 맵 전경을 보며 투표하고 함께 달려요.",
+    "facebook": "몽글 레이싱 — 사탕·크리스마스·가을·구름마을! 친구들과 맵 전경을 보며 투표하고 함께 달려요.",
+    "reddit": "몽글 레이싱 — 사탕·크리스마스·가을·구름마을! 친구들과 맵 전경을 보며 투표하고 함께 달려요.",
+    "discord": "몽글 레이싱 — 사탕·크리스마스·가을·구름마을! 친구들과 맵 전경을 보며 투표하고 함께 달려요."
   }
 }

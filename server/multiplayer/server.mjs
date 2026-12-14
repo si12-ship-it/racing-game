@@ -12,7 +12,7 @@ const ROOM_TTL_MS = clampInt(process.env.ROOM_TTL_MS, 30 * 60_000, 60_000, 24 * 
 const RECONNECT_GRACE_MS = clampInt(process.env.RECONNECT_GRACE_MS, 60_000, 10_000, 10 * 60_000)
 const RACE_LIMIT_MS = clampInt(process.env.RACE_LIMIT_MS, 3 * 60_000, 30_000, 20 * 60_000)
 const ALLOWED_ORIGINS = new Set((process.env.ALLOWED_ORIGINS || '').split(',').map(s => s.trim()).filter(Boolean))
-const PROTOCOL = 'neon-nibble-rally.v1'
+const PROTOCOL = 'monggle-rally.v1'
 const MAPS = [
   { id: 'candy', name: '사탕마을' },
   { id: 'christmas', name: '크리스마스 마을' },
@@ -51,6 +51,7 @@ function roomCode() {
 function token() { return randomBytes(24).toString('base64url') }
 function cleanName(value) { return String(value || 'PLAYER').replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 16) || 'PLAYER' }
 function cleanCharacter(value) { return /^[a-z]{2,16}$/.test(String(value || '')) ? value : 'hamster' }
+function cleanCosmetic(value, fallback) { return /^[a-z0-9_-]{2,20}$/.test(String(value || '')) ? value : fallback }
 function json(ws, value) { if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(value)) }
 function safeParse(raw) {
   if (typeof raw !== 'string' || raw.length > 16_384) return null
@@ -77,6 +78,7 @@ function mapVotes(room) {
 function publicPlayer(player) {
   return {
     id: player.id, seat: player.seat, name: player.name, character: player.character,
+    kart: player.kart, accessory: player.accessory,
     connected: isConnected(player), pose: player.pose, progress: player.progress,
     finishedAt: player.finishedAt, mapVote: player.mapVote,
   }
@@ -105,6 +107,7 @@ function addPlayer(room, data, socket) {
   while (used.has(chosen)) chosen += 1
   const player = {
     id: randomUUID(), seat: chosen, name: cleanName(data.name), character: cleanCharacter(data.character),
+    kart: cleanCosmetic(data.kart, 'default'), accessory: cleanCosmetic(data.accessory, 'none'),
     socket, resumeToken: token(), disconnectedAt: 0, lastSeen: Date.now(), lastPoseAt: 0,
     pose: { x: 0, z: 0, vx: 0, vz: 0, heading: 0, seq: 0 }, progress: 0, finishedAt: null, mapVote: null,
     input: { throttle: 0, steer: 0, brake: false, drift: false, item: false },
@@ -253,6 +256,6 @@ wss.on('connection', socket => {
 })
 const heartbeat = setInterval(() => { for (const socket of wss.clients) { if (!socket.isAlive) { socket.terminate(); continue } socket.isAlive = false; socket.ping() } }, 15_000)
 const ticker = setInterval(tick, 100)
-httpServer.listen(PORT, HOST, () => console.log(`Neon Nibble Rally multiplayer server listening on ${HOST}:${PORT}`))
+httpServer.listen(PORT, HOST, () => console.log(`Monggle Rally multiplayer server listening on ${HOST}:${PORT}`))
 function shutdown() { clearInterval(heartbeat); clearInterval(ticker); for (const socket of wss.clients) socket.close(1001, '서버가 종료됩니다'); httpServer.close(() => process.exit(0)) }
 for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, shutdown)

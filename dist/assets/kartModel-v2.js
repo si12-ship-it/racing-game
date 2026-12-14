@@ -1,87 +1,116 @@
 import {
-  A as e,
-  Bt as t,
-  C as n,
-  In as r,
-  M as i,
-  Nt as a,
-  Rn as o,
-  U as s,
-  V as c,
-  W as l,
-  Yn as u,
-  _ as d,
-  bt as f,
-  d as p,
-  h as m,
-  lr as h,
-  o as g,
-  p as _,
-  pr as v,
-  s as y,
-  vt as b,
-  wt as x,
-  yt as S,
-  zn as C,
+  A as DirLight,
+  Bt as Quat,
+  C as CylGeo,
+  In as SRGBColorSpace,
+  M as Euler,
+  Nt as PerspCamera,
+  Rn as Scene,
+  U as HemiLight,
+  V as Group,
+  W as IcoGeo,
+  Yn as TorusGeo,
+  _ as ConeGeo,
+  bt as BasicMat,
+  d as CapsuleGeo,
+  h as Color,
+  lr as Vec3,
+  o as BoxGeo,
+  p as CircleGeo,
+  pr as RenderTarget,
+  s as Float32Attr,
+  vt as Mat4,
+  wt as StdMat,
+  yt as Mesh,
+  zn as ShaderMat,
 } from "./three.core-xXX0mxsb.js";
-import { p as w } from "./index-ko-v2.js";
-var T = new x({
-    vertexColors: !0,
-    flatShading: !0,
-    roughness: 0.62,
-    metalness: 0.02,
-  }),
-  E = class {
-    list = [];
-    add(e, n, r = [0, 0, 0], a = [0, 0, 0], o = [1, 1, 1]) {
-      let s = e.index ? e.toNonIndexed() : e.clone();
-      s.deleteAttribute(`uv`);
-      let c = new b().compose(
-        new h(...r),
-        new t().setFromEuler(new i(...a)),
-        new h(...o),
-      );
-      s.applyMatrix4(c);
-      let l = new m(n),
-        u = s.getAttribute(`position`).count,
-        d = new Float32Array(u * 3);
-      for (let e = 0; e < u; e += 1)
-        ((d[e * 3] = l.r), (d[e * 3 + 1] = l.g), (d[e * 3 + 2] = l.b));
-      return (s.setAttribute(`color`, new y(d, 3)), this.list.push(s), this);
+import { p as mergeGeos } from "./index-ko-v2.js";
+
+const TOON = new StdMat({
+  vertexColors: true,
+  flatShading: true,
+  roughness: 0.55,
+  metalness: 0.02,
+});
+
+const PLUSH = new StdMat({
+  vertexColors: true,
+  flatShading: false,
+  roughness: 0.44,
+  metalness: 0.03,
+});
+
+const GLOSS = new StdMat({
+  vertexColors: true,
+  flatShading: false,
+  roughness: 0.16,
+  metalness: 0.08,
+});
+
+class Parts {
+  list = [];
+  add(geo, hex, pos = [0, 0, 0], rot = [0, 0, 0], scl = [1, 1, 1]) {
+    const g = geo.index ? geo.toNonIndexed() : geo.clone();
+    g.deleteAttribute("uv");
+    const m = new Mat4().compose(
+      new Vec3(...pos),
+      new Quat().setFromEuler(new Euler(...rot)),
+      new Vec3(...scl),
+    );
+    g.applyMatrix4(m);
+    const col = new Color(hex);
+    const count = g.getAttribute("position").count;
+    const arr = new Float32Array(count * 3);
+    for (let i = 0; i < count; i += 1) {
+      arr[i * 3] = col.r;
+      arr[i * 3 + 1] = col.g;
+      arr[i * 3 + 2] = col.b;
     }
-    limb(e, n, r, a) {
-      let o = new h(...e),
-        s = new h(...n),
-        c = o.distanceTo(s),
-        l = new p(r, Math.max(0.01, c), 2, 6),
-        u = new t().setFromUnitVectors(
-          new h(0, 1, 0),
-          s.clone().sub(o).normalize(),
-        ),
-        d = new i().setFromQuaternion(u),
-        f = o.add(s).multiplyScalar(0.5);
-      return this.add(l, a, [f.x, f.y, f.z], [d.x, d.y, d.z]);
-    }
-    mesh(e = T) {
-      let t = w(this.list, !1);
-      t.computeVertexNormals();
-      for (let e of this.list) e.dispose();
-      this.list = [];
-      let n = new S(t, e);
-      return ((n.castShadow = !0), (n.receiveShadow = !0), n);
-    }
-  },
-  D = (e, t = 1) => new l(e, t),
-  O = (e, t, n) => new g(e, t, n),
-  k = (e, t, r, i = 8) => new n(e, t, r, i),
-  A = (e, t, n = 6) => new d(e, t, n),
-  j = `#2b1a2e`,
-  M = `#fffaf2`,
-  N = `#ff9ec4`;
-function P() {
-  return new C({
-    transparent: !0,
-    depthWrite: !1,
+    g.setAttribute("color", new Float32Attr(arr, 3));
+    this.list.push(g);
+    return this;
+  }
+  limb(a, b, radius, hex) {
+    const va = new Vec3(...a);
+    const vb = new Vec3(...b);
+    const len = va.distanceTo(vb);
+    const g = new CapsuleGeo(radius, Math.max(0.01, len), 4, 10);
+    const q = new Quat().setFromUnitVectors(
+      new Vec3(0, 1, 0),
+      vb.clone().sub(va).normalize(),
+    );
+    const e = new Euler().setFromQuaternion(q);
+    const mid = va.add(vb).multiplyScalar(0.5);
+    return this.add(g, hex, [mid.x, mid.y, mid.z], [e.x, e.y, e.z]);
+  }
+  mesh(mat = TOON) {
+    const merged = mergeGeos(this.list, false);
+    if (mat.flatShading) merged.computeVertexNormals();
+    for (const g of this.list) g.dispose();
+    this.list = [];
+    const m = new Mesh(merged, mat);
+    m.castShadow = true;
+    m.receiveShadow = true;
+    return m;
+  }
+}
+
+// Smooth sphere helper (detail=2 is velvety smooth with PLUSH material)
+const SPH = (r, d = 2) => new IcoGeo(r, d);
+const BOX = (x, y, z) => new BoxGeo(x, y, z);
+const CYL = (rt, rb, h, seg = 12) => new CylGeo(rt, rb, h, seg);
+const CONE = (r, h, seg = 10) => new ConeGeo(r, h, seg);
+const TOR = (r, t, radSeg = 8, tubSeg = 18) => new TorusGeo(r, t, radSeg, tubSeg);
+
+const INK = "#2c1b30";
+const CREAM = "#fffdf8";
+const BLUSH = "#ff8db8";
+const GOLD = "#ffd24c";
+
+function bubbleMaterial() {
+  return new ShaderMat({
+    transparent: true,
+    depthWrite: false,
     uniforms: { uTime: { value: 0 }, uPop: { value: 0 } },
     vertexShader: `
       varying vec3 vN; varying vec3 vV; varying vec3 vP;
@@ -97,752 +126,538 @@ function P() {
       uniform float uTime; uniform float uPop;
       void main() {
         float f = pow(1.0 - abs(dot(vN, vV)), 2.2);
-        vec3 a = vec3(0.55, 0.95, 1.0); vec3 b = vec3(1.0, 0.6, 0.9);
+        vec3 a = vec3(0.55, 0.96, 1.0); vec3 b = vec3(1.0, 0.65, 0.92);
         vec3 col = mix(a, b, 0.5 + 0.5 * sin(vP.y * 3.0 + uTime * 2.0));
-        float alpha = (0.08 + f * 0.75) * (1.0 - uPop);
+        float alpha = (0.1 + f * 0.72) * (1.0 - uPop);
         gl_FragColor = vec4(col * (1.0 + f), alpha);
       }`,
   });
 }
-function F(e) {
-  let n = new c(),
-    r = new E(),
-    outfit = {
-      hamster: [`#74452e`, `#ed6046`],
-      hedgehog: [`#78884a`, `#efce85`],
-      sloth: [`#e7edf5`, `#7ce2e8`],
-      redpanda: [`#292b45`, `#ffb52e`],
-      bunny: [`#70bde0`, `#fff5dc`],
-      frog: [`#ffce46`, `#fff0a1`],
-    }[e.id];
-  (r.add(D(0.42), outfit[0], [0, 0.95, -0.32], [0, 0, 0], [1, 1.05, 0.9]),
-    r.add(D(0.3), outfit[1], [0, 0.9, -0.08], [0, 0, 0], [1, 1.1, 0.45]),
-    r.add(
-      new u(0.28, 0.09, 5, 10),
-      outfit[1],
-      [0, 1.24, -0.28],
-      [Math.PI / 2, 0, 0],
-    ),
-    r.limb([0.34, 1.08, -0.22], [0.17, 0.98, 0.3], 0.1, outfit[0]),
-    r.limb([-0.34, 1.08, -0.22], [-0.17, 0.98, 0.3], 0.1, outfit[0]),
-    r.add(D(0.1, 0), e.furDark, [0.16, 0.98, 0.34]),
-    r.add(D(0.1, 0), e.furDark, [-0.16, 0.98, 0.34]));
 
-  // Clothing stays on the torso; all headgear below follows the animated head.
-  switch (e.id) {
-    case `hamster`:
-      r.add(O(0.56, 0.08, 0.08), `#fff0ce`, [0, 0.8, 0.09]);
-      r.add(O(0.12, 0.13, 0.04), `#eab859`, [0, 0.8, 0.15]);
-      r.add(
-        O(0.2, 0.08, 0.62),
-        outfit[1],
-        [-0.29, 1.24, -0.62],
-        [0.12, -0.4, -0.2],
-      );
-      r.add(
-        O(0.16, 0.07, 0.42),
-        `#ffd48a`,
-        [-0.43, 1.22, -0.85],
-        [0.18, -0.6, -0.2],
-      );
-      break;
-    case `hedgehog`:
-      r.add(O(0.52, 0.55, 0.25), `#7b5838`, [0, 1.03, -0.76]);
-      r.add(
-        k(0.11, 0.11, 0.62, 6),
-        `#c5b877`,
-        [0, 1.35, -0.79],
-        [0, 0, Math.PI / 2],
-      );
-      for (let side of [-1, 1]) {
-        r.add(
-          O(0.07, 0.43, 0.06),
-          `#5d412c`,
-          [side * 0.2, 1, -0.015],
-          [0, 0, side * 0.12],
-        );
-        r.add(O(0.12, 0.16, 0.05), `#e6bf6b`, [side * 0.2, 0.85, 0.03]);
-      }
-      break;
-    case `sloth`:
-      r.add(O(0.29, 0.24, 0.07), `#596883`, [0, 0.98, 0.1]);
-      r.add(O(0.17, 0.055, 0.035), `#7ce2e8`, [0, 1.04, 0.15]);
-      r.add(D(0.04, 0), `#ffbd70`, [0.07, 0.92, 0.15]);
-      for (let side of [-1, 1])
-        r.add(k(0.12, 0.12, 0.48, 6), `#b9c8dc`, [side * 0.2, 1, -0.76]);
-      break;
-    case `redpanda`:
-      r.add(O(0.1, 0.51, 0.07), `#ff9e32`, [-0.12, 0.95, 0.06], [0, 0, -0.18]);
-      r.add(O(0.065, 0.51, 0.07), M, [0.03, 0.95, 0.07], [0, 0, -0.18]);
-      r.add(
-        O(0.21, 0.08, 0.7),
-        `#fa563b`,
-        [0.3, 1.25, -0.67],
-        [0.18, 0.5, 0.12],
-      );
-      r.add(
-        A(0.16, 0.3, 3),
-        `#ffad32`,
-        [0.49, 1.21, -0.98],
-        [-Math.PI / 2, 0, 0],
-      );
-      break;
-    case `bunny`:
-      r.add(O(0.08, 0.57, 0.065), `#bb7650`, [0, 0.99, 0.08], [0, 0, -0.55]);
-      r.add(O(0.28, 0.23, 0.15), `#efb47b`, [-0.3, 0.85, 0.03], [0, 0, -0.1]);
-      r.add(O(0.18, 0.11, 0.02), M, [-0.3, 0.9, 0.12]);
-      for (let side of [-1, 1])
-        for (let feather = 0; feather < 3; feather += 1)
-          r.add(
-            D(0.16, 0),
-            feather % 2 ? `#d8eff8` : M,
-            [side * (0.43 + feather * 0.13), 1.14 + feather * 0.09, -0.53],
-            [0, 0, -side * 0.55],
-            [0.55, 1.6 - feather * 0.18, 0.38],
-          );
-      break;
-    case `frog`:
-      r.add(
-        A(0.48, 0.54, 8),
-        outfit[0],
-        [0, 0.91, -0.32],
-        [0, Math.PI / 8, 0],
-        [1, 1, 0.85],
-      );
-      r.add(O(0.035, 0.43, 0.05), `#b48426`, [0, 0.92, 0.12]);
-      for (let y of [0.8, 0.95, 1.1])
-        r.add(D(0.035, 0), `#fff7cf`, [0.08, y, 0.12]);
-      r.add(O(0.16, 0.15, 0.06), `#d19b2e`, [-0.21, 0.89, 0.07]);
-      break;
-  }
-  n.add(r.mesh());
-  let a = new c();
-  a.position.set(0, 1.58, -0.24);
-  let o = new E(),
-    s = (e, t, n, r = 1, i = 0.075) => {
-      (o.add(D(i, 1), j, [e, t, n], [0, 0, 0], [1, r, 0.8]),
-        r > 0.6 &&
-          o.add(D(i * 0.35, 0), M, [e + 0.025, t + 0.03, n + i * 0.7]));
-    },
-    l = (e = -0.12, t = 0.36) => {
-      (o.add(D(0.075, 1), N, [0.3, e, t], [0, 0, 0], [1, 0.6, 0.4]),
-        o.add(D(0.075, 1), N, [-0.3, e, t], [0, 0, 0], [1, 0.6, 0.4]));
-    },
-    d;
-  switch (e.id) {
-    case `hamster`:
-      (o.add(D(0.5), e.fur, [0, 0, 0], [0, 0, 0], [1.08, 0.95, 1]),
-        o.add(D(0.2), e.belly, [0.3, -0.14, 0.22], [0, 0, 0], [1, 0.85, 0.9]),
-        o.add(D(0.2), e.belly, [-0.3, -0.14, 0.22], [0, 0, 0], [1, 0.85, 0.9]),
-        o.add(D(0.26), e.belly, [0, -0.12, 0.33], [0, 0, 0], [1.1, 0.75, 0.6]));
-      for (let t of [1, -1])
-        (o.add(
-          D(0.15),
-          e.furDark,
-          [t * 0.32, 0.38, -0.02],
-          [0, 0, 0],
-          [1, 1, 0.45],
-        ),
-          o.add(D(0.09), N, [t * 0.32, 0.38, 0.04], [0, 0, 0], [1, 1, 0.3]));
-      (s(0.18, 0.06, 0.43),
-        s(-0.18, 0.06, 0.43),
-        o.add(D(0.05, 0), `#ff6f91`, [0, -0.05, 0.52]),
-        l());
-      break;
-    case `hedgehog`:
-      (o.add(D(0.48), e.fur, [0, 0, 0]),
-        o.add(D(0.3), e.belly, [0, -0.08, 0.26], [0, 0, 0], [1.1, 0.9, 0.9]),
-        o.add(A(0.14, 0.32, 6), e.belly, [0, -0.1, 0.55], [Math.PI / 2, 0, 0]),
-        o.add(D(0.07, 0), j, [0, -0.1, 0.72]),
-        s(0.17, 0.08, 0.42),
-        s(-0.17, 0.08, 0.42),
-        l(-0.14, 0.34));
-      for (let n = 0; n < 16; n += 1) {
-        let r = (n / 16) * Math.PI * 2,
-          a = n % 2 == 0 ? 0.35 : 0.8,
-          s = new h(
-            Math.cos(r) * 0.9,
-            Math.sin(r) * 0.9 + 0.35,
-            -0.9 + a * 0.4,
-          ).normalize(),
-          c = new t().setFromUnitVectors(new h(0, 1, 0), s),
-          l = new i().setFromQuaternion(c),
-          u = s.clone().multiplyScalar(0.42);
-        u.z > 0.15 ||
-          o.add(
-            A(0.13, 0.46, 4),
-            n % 2 ? `#527f45` : `#92b65d`,
-            [u.x, u.y, u.z],
-            [l.x, l.y, l.z],
-            [1, 1, 0.45],
-          );
-      }
-      for (let t of [1, -1])
-        o.add(D(0.1), e.furDark, [t * 0.3, 0.36, 0.05], [0, 0, 0], [1, 1, 0.5]);
-      break;
-    case `sloth`:
-      (o.add(D(0.5), e.fur, [0, 0, 0], [0, 0, 0], [1.02, 0.96, 1]),
-        o.add(D(0.36), e.belly, [0, -0.02, 0.2], [0, 0, 0], [1.2, 0.95, 0.85]));
-      for (let t of [1, -1])
-        (o.add(
-          D(0.13),
-          e.furDark,
-          [t * 0.19, 0.02, 0.42],
-          [0, 0, t * 0.5],
-          [1.5, 0.75, 0.45],
-        ),
-          o.add(
-            D(0.05, 1),
-            j,
-            [t * 0.2, 0.02, 0.48],
-            [0, 0, 0],
-            [1.3, 0.45, 0.6],
-          ));
-      (o.add(
-        D(0.07, 0),
-        `#3b2a22`,
-        [0, -0.12, 0.53],
-        [0, 0, 0],
-        [1.2, 0.8, 0.8],
-      ),
-        o.add(O(0.14, 0.025, 0.02), `#3b2a22`, [0, -0.24, 0.49]),
-        o.add(
-          D(0.14, 0),
-          e.furDark,
-          [0.05, 0.5, -0.02],
-          [0.4, 0, 0.3],
-          [1, 1.4, 1],
-        ),
-        l(-0.18, 0.4));
-      break;
-    case `redpanda`:
-      (o.add(D(0.5), e.fur, [0, 0, 0], [0, 0, 0], [1.1, 0.95, 1]),
-        o.add(D(0.26), e.belly, [0, -0.14, 0.34], [0, 0, 0], [1.2, 0.75, 0.6]));
-      for (let t of [1, -1])
-        (o.add(
-          A(0.17, 0.32, 5),
-          e.fur,
-          [t * 0.33, 0.43, -0.02],
-          [0, 0, -t * 0.35],
-        ),
-          o.add(A(0.1, 0.2, 5), M, [t * 0.32, 0.41, 0.06], [0, 0, -t * 0.35]),
-          o.add(D(0.065, 0), M, [t * 0.2, 0.21, 0.42]),
-          o.add(
-            D(0.12),
-            e.furDark,
-            [t * 0.22, -0.18, 0.3],
-            [0, 0, 0],
-            [0.7, 1.2, 0.5],
-          ));
-      (s(0.19, 0.06, 0.44),
-        s(-0.19, 0.06, 0.44),
-        o.add(D(0.055, 0), j, [0, -0.08, 0.55]));
-      break;
-    case `bunny`:
-      (o.add(D(0.48), e.fur, [0, 0, 0], [0, 0, 0], [1, 0.98, 1]),
-        o.add(D(0.24), e.belly, [0, -0.14, 0.32], [0, 0, 0], [1.2, 0.75, 0.6]));
-      for (let t of [1, -1])
-        (o.add(
-          new p(0.11, 0.82, 2, 6),
-          e.fur,
-          [t * 0.2, 0.81, -0.1],
-          [-0.25, 0, -t * 0.18],
-        ),
-          o.add(
-            new p(0.055, 0.68, 2, 5),
-            N,
-            [t * 0.2, 0.81, -0.02],
-            [-0.25, 0, -t * 0.18],
-            [1, 1, 0.5],
-          ));
-      (s(0.17, 0.06, 0.42),
-        s(-0.17, 0.06, 0.42),
-        o.add(D(0.055, 0), `#ff6f91`, [0, -0.07, 0.5]),
-        o.add(O(0.1, 0.09, 0.03), M, [0, -0.2, 0.47]),
-        l());
-      break;
-    case `frog`:
-      (o.add(D(0.5), e.fur, [0, 0, 0], [0, 0, 0], [1.25, 0.78, 1]),
-        o.add(D(0.36), e.belly, [0, -0.2, 0.18], [0, 0, 0], [1.35, 0.5, 0.9]));
-      for (let t of [1, -1])
-        (o.add(D(0.18), e.fur, [t * 0.25, 0.32, 0.12]),
-          o.add(D(0.13), M, [t * 0.25, 0.35, 0.22]),
-          o.add(D(0.07), j, [t * 0.25, 0.36, 0.33]),
-          o.add(D(0.025, 0), M, [t * 0.25 + 0.03, 0.39, 0.39]));
-      (o.add(O(0.46, 0.03, 0.03), `#2d5c2a`, [0, -0.13, 0.49], [0, 0, 0]),
-        l(-0.08, 0.42));
-  }
+function addAccessoryToHead(headParts, glossParts, headGroup, charId, accessory) {
+  if (!accessory || accessory === "none" || accessory === "wings") return {};
+  const topY = charId === "frog" ? 0.52 : charId === "bunny" ? 0.58 : 0.56;
+  let spinner = null;
+  let haloMesh = null;
 
-  // Low-poly, opaque accessories leave the species' faces and eyes readable.
-  switch (e.id) {
-    case `hamster`:
-      o.add(
-        D(0.49, 0),
-        `#74452e`,
-        [0, 0.18, -0.09],
-        [0, 0, 0],
-        [1.03, 0.68, 1],
-      );
-      o.add(O(0.72, 0.07, 0.07), `#3c2d30`, [0, 0.24, 0.34]);
-      for (let side of [-1, 1]) {
-        o.add(
-          D(0.12, 0),
-          `#e4b15b`,
-          [side * 0.18, 0.25, 0.43],
-          [0, 0, 0],
-          [1.1, 0.9, 0.4],
-        );
-        o.add(
-          D(0.085, 0),
-          `#86dce7`,
-          [side * 0.18, 0.25, 0.477],
-          [0, 0, 0],
-          [1.1, 0.85, 0.25],
-        );
-        o.add(
-          O(0.12, 0.23, 0.17),
-          `#74452e`,
-          [side * 0.46, 0.02, -0.06],
-          [0, 0, side * 0.15],
-        );
+  switch (accessory) {
+    case "tiara": {
+      glossParts.add(TOR(0.24, 0.032, 8, 18), GOLD, [0, topY - 0.02, 0.1], [Math.PI / 2 - 0.22, 0, 0]);
+      for (const [x, h, r, gem] of [
+        [-0.17, 0.16, 0.045, "#7be3ff"],
+        [0, 0.25, 0.06, "#ff77aa"],
+        [0.17, 0.16, 0.045, "#7be3ff"],
+      ]) {
+        glossParts.add(CONE(r, h, 8), GOLD, [x, topY + h * 0.42, 0.25 - Math.abs(x) * 0.35], [0.16, 0, 0]);
+        glossParts.add(SPH(r * 0.62, 1), gem, [x, topY + h * 0.85, 0.27 - Math.abs(x) * 0.35]);
       }
-      o.add(O(0.12, 0.035, 0.045), `#e4b15b`, [0, 0.24, 0.46]);
       break;
-    case `hedgehog`:
-      o.add(k(0.44, 0.48, 0.065, 8), `#d8bb7c`, [0, 0.4, -0.02]);
-      o.add(
-        D(0.35, 0),
-        `#efce85`,
-        [0, 0.45, -0.04],
-        [0, 0, 0],
-        [1, 0.55, 0.95],
-      );
-      o.add(k(0.31, 0.34, 0.07, 8), `#7b5838`, [0, 0.46, -0.04]);
-      o.add(
-        D(0.12, 0),
-        `#67a651`,
-        [0.24, 0.6, 0],
-        [0, 0, -0.6],
-        [0.45, 1.3, 0.22],
-      );
-      break;
-    case `sloth`:
-      o.add(new u(0.48, 0.045, 4, 10), `#c9d6eb`, [0, 0.03, -0.08]);
-      for (let side of [-1, 1]) {
-        o.add(
-          k(0.17, 0.17, 0.12, 6),
-          `#566581`,
-          [side * 0.5, 0.06, 0],
-          [0, 0, Math.PI / 2],
-        );
-        o.add(
-          k(0.11, 0.11, 0.135, 6),
-          `#83e4e9`,
-          [side * 0.51, 0.06, 0],
-          [0, 0, Math.PI / 2],
-        );
-      }
-      o.limb([0.5, -0.02, 0.08], [0.3, -0.22, 0.45], 0.022, `#566581`);
-      o.add(D(0.045, 0), `#83e4e9`, [0.28, -0.22, 0.46]);
-      o.add(
-        k(0.018, 0.018, 0.3, 5),
-        `#c9d6eb`,
-        [0.42, 0.44, -0.05],
-        [0, 0, -0.35],
-      );
-      o.add(D(0.065, 0), `#ffdc77`, [0.47, 0.59, -0.05]);
-      break;
-    case `redpanda`:
-      o.add(
-        D(0.5, 0),
-        `#d74330`,
-        [0, 0.19, -0.1],
-        [0, 0, 0],
-        [1.06, 0.72, 0.99],
-      );
-      o.add(O(0.1, 0.12, 0.48), `#ffd060`, [0, 0.51, -0.06], [-0.12, 0, 0]);
-      for (let side of [-1, 1]) {
-        o.add(
-          O(0.13, 0.26, 0.2),
-          `#292b45`,
-          [side * 0.47, 0.02, -0.02],
-          [0, 0, side * 0.15],
-        );
-        o.add(
-          D(0.13, 0),
-          `#292b45`,
-          [side * 0.19, 0.25, 0.42],
-          [0, 0, 0],
-          [1.1, 0.8, 0.4],
-        );
-        o.add(
-          D(0.09, 0),
-          `#ffc477`,
-          [side * 0.19, 0.25, 0.47],
-          [0, 0, 0],
-          [1.1, 0.7, 0.22],
-        );
-        o.add(
-          A(0.075, 0.2, 3),
-          `#ff9b35`,
-          [side * 0.17, 0.59, -0.12],
-          [0, 0, -side * 0.25],
-        );
-      }
-      o.add(O(0.15, 0.04, 0.04), `#292b45`, [0, 0.25, 0.46]);
-      break;
-    case `bunny`:
-      o.add(O(0.83, 0.07, 0.17), `#397da6`, [0, 0.25, 0.21]);
-      o.add(O(0.66, 0.045, 0.25), `#a6e7f2`, [0, 0.24, 0.35], [-0.12, 0, 0]);
-      for (let side of [-1, 1])
-        o.add(
-          A(0.15, 0.21, 3),
-          `#ff8ebc`,
-          [0.22 + side * 0.11, 0.54, 0.04],
-          [0, 0, (side * Math.PI) / 2],
-          [1, 1, 0.4],
-        );
-      o.add(D(0.07, 0), `#ffe8a3`, [0.22, 0.54, 0.09]);
-      break;
-    case `frog`:
-      o.add(k(0.27, 0.27, 0.09, 6), `#e9ad31`, [0, 0.48, -0.01]);
-      for (let x of [-0.19, 0, 0.19]) {
-        o.add(A(0.09, x === 0 ? 0.28 : 0.2, 4), `#ffda55`, [x, 0.61, 0.01]);
-        o.add(D(0.035, 0), `#fff1ae`, [x, x === 0 ? 0.76 : 0.72, 0.01]);
-      }
-      o.add(D(0.055, 0), `#45bddd`, [0, 0.5, 0.24], [0, 0, 0], [0.75, 1, 0.4]);
-      break;
-  }
-  let f = o.mesh();
-  if ((a.add(f), n.add(a), e.id === `redpanda`)) {
-    ((d = new c()), d.position.set(0, 0.8, -0.95));
-    let t = new E();
-    for (let n = 0; n < 6; n += 1) {
-      let r = n / 5;
-      t.add(
-        D(0.2 - r * 0.04, 1),
-        n % 2 == 0 ? e.fur : e.furDark,
-        [0, r * 0.55, -0.1 - Math.sin(r * 2.2) * 0.35],
-        [0, 0, 0],
-        [1, 0.9, 1],
-      );
     }
-    (d.add(t.mesh()), n.add(d));
-  } else if (e.id === `bunny` || e.id === `hamster`) {
-    let t = new E().add(
-      D(0.12),
-      e.id === `bunny` ? M : e.furDark,
-      [0, 0.82, -0.72],
-    );
-    n.add(t.mesh());
-  }
-  return { driver: n, head: a, tail: d };
-}
-function I(e) {
-  let t = new c(),
-    n = new c();
-  t.add(n);
-  let r = new E(),
-    i = e.kart,
-    a = e.kartAccent;
-  (r.add(O(1.36, 0.26, 2), i, [0, 0.42, 0]),
-    r.add(O(0.36, 0.3, 1.25), a, [0.72, 0.44, -0.05]),
-    r.add(O(0.36, 0.3, 1.25), a, [-0.72, 0.44, -0.05]),
-    r.add(k(0.13, 0.13, 1.5, 8), M, [0, 0.33, 1.45], [0, 0, Math.PI / 2]),
-    r.add(O(0.78, 0.12, 0.62), `#4a2f3c`, [0, 0.6, -0.34]),
-    r.add(O(0.82, 0.72, 0.16), a, [0, 0.94, -0.72], [-0.12, 0, 0]),
-    r.add(O(0.95, 0.42, 0.48), `#5b3a2a`, [0, 0.62, -0.98]));
-  for (let e of [1, -1])
-    (r.add(k(0.1, 0.12, 0.5, 7), a, [e * 0.3, 0.8, -1.26], [-1.1, 0, 0]),
-      r.add(k(0.12, 0.1, 0.1, 7), M, [e * 0.3, 0.9, -1.48], [-1.1, 0, 0]),
-      r.add(O(0.06, 0.45, 0.06), j, [e * 0.55, 1.05, -1.02]));
-  (r.add(O(1.55, 0.08, 0.38), a, [0, 1.27, -1.08], [0.12, 0, 0]),
-    r.add(O(1.55, 0.05, 0.4), i, [0, 1.32, -1.08], [0.12, 0, 0]),
-    r.add(k(0.04, 0.04, 0.5, 5), j, [0, 0.78, 0.42], [-0.9, 0, 0]),
-    r.add(new u(0.2, 0.045, 5, 10), j, [0, 0.96, 0.3], [-0.55, 0, 0]),
-    r.add(k(0.12, 0.12, 0.03, 8), M, [0, 0.66, 1.1], [1.29, 0, 0]));
-  for (let [e, t] of [
-    [-0.11, 0.1],
-    [0, 0.14],
-    [0.11, 0.1],
-  ])
-    r.add(
-      k(0.045, 0.045, 0.03, 6),
-      M,
-      [e, 0.7 + t * 0.3, 1.2 - t * 0.1],
-      [1.29, 0, 0],
-    );
-
-  // Each chassis has a different nose and silhouette, not just a recolor.
-  switch (e.id) {
-    case `hamster`:
-      r.add(D(0.53, 0), i, [0, 0.58, 1.08], [0, 0, 0], [1, 0.55, 1]);
-      r.add(
-        k(0.16, 0.16, 0.08, 8),
-        `#e8b762`,
-        [0, 0.62, 1.55],
-        [Math.PI / 2, 0, 0],
-      );
-      r.add(O(0.64, 0.065, 0.05), `#74452e`, [0, 0.62, 1.62], [0, 0, 0.35]);
-      r.add(O(0.065, 0.64, 0.05), `#74452e`, [0, 0.62, 1.62], [0, 0, 0.35]);
-      r.add(D(0.085, 0), `#e8b762`, [0, 0.62, 1.67]);
-      for (let side of [-1, 1]) {
-        r.add(
-          O(0.58, 0.07, 0.44),
-          `#f4d59b`,
-          [side * 0.83, 0.63, 0.1],
-          [0, -side * 0.22, side * 0.08],
-        );
-        r.add(O(0.065, 0.22, 0.36), `#ed6046`, [side * 1.1, 0.73, 0.16]);
-      }
-      break;
-    case `hedgehog`:
-      r.add(D(0.53, 0), `#79a557`, [0, 0.57, 1.12], [0, 0, 0], [1, 0.35, 1.2]);
-      r.add(O(0.045, 0.05, 0.8), `#d4dc99`, [0, 0.74, 1.12], [-0.14, 0, 0]);
-      for (let side of [-1, 1]) {
-        r.add(
-          A(0.22, 0.62, 4),
-          `#527f45`,
-          [side * 0.78, 0.67, -0.1],
-          [0.3, 0, -side * 0.7],
-          [1, 1, 0.4],
-        );
-        r.add(O(0.17, 0.3, 0.33), `#a87945`, [side * 0.57, 0.72, -0.84]);
-      }
-      r.add(
-        k(0.12, 0.12, 0.98, 6),
-        `#b8bd7d`,
-        [0, 1.43, -1.08],
-        [0, 0, Math.PI / 2],
-      );
-      break;
-    case `sloth`:
-      r.add(D(0.55, 0), `#e7edf5`, [0, 0.56, 1.12], [0, 0, 0], [1, 0.6, 1]);
-      r.add(D(0.25, 0), `#7ce2e8`, [0, 0.66, 1.49], [0, 0, 0], [1, 0.65, 0.24]);
-      for (let side of [-1, 1]) {
-        r.add(
-          A(0.24, 0.48, 3),
-          `#c9d6eb`,
-          [side * 0.76, 0.69, -0.92],
-          [0, 0, -side * 0.35],
-          [0.6, 1, 1],
-        );
-        r.add(O(0.16, 0.055, 0.44), `#7ce2e8`, [side * 0.73, 0.63, 0.05]);
-      }
-      r.add(k(0.025, 0.025, 0.43, 5), `#596883`, [0.64, 1.4, -1.06]);
-      r.add(
-        k(0.19, 0.09, 0.09, 8),
-        `#e7edf5`,
-        [0.64, 1.65, -1.06],
-        [0.4, 0, -0.25],
-      );
-      break;
-    case `redpanda`:
-      r.add(
-        A(0.58, 0.84, 4),
-        i,
-        [0, 0.53, 1.12],
-        [Math.PI / 2, 0, Math.PI / 4],
-        [1, 1, 0.48],
-      );
-      r.add(O(0.11, 0.045, 0.71), `#ffd060`, [0, 0.76, 1.08], [-0.1, 0, 0]);
-      for (let side of [-1, 1]) {
-        r.add(
-          A(0.16, 0.46, 3),
-          `#ff9b35`,
-          [side * 0.79, 0.75, -0.32],
-          [0, 0, -side * 0.2],
-          [0.6, 1, 1],
-        );
-        r.add(
-          O(0.065, 0.28, 0.49),
-          `#d74330`,
-          [side * 0.79, 1.34, -1.07],
-          [0.12, 0, 0],
+    case "flower": {
+      const fx = 0.34, fy = topY - 0.1, fz = 0.22;
+      for (let i = 0; i < 6; i += 1) {
+        const a = (i / 6) * Math.PI * 2;
+        headParts.add(
+          SPH(0.085, 2),
+          CREAM,
+          [fx + Math.cos(a) * 0.11, fy + Math.sin(a) * 0.11, fz],
+          [0, 0.3, a],
+          [1.25, 0.72, 0.36],
         );
       }
-      r.add(O(0.75, 0.04, 0.24), `#ffd060`, [0, 1.37, -1.07], [0.12, 0, 0]);
+      glossParts.add(SPH(0.075, 2), "#ffd447", [fx, fy, fz + 0.035], [0, 0, 0], [1, 1, 0.55]);
+      headParts.add(SPH(0.09, 1), "#6ed16c", [fx + 0.14, fy - 0.1, fz - 0.03], [0, 0.2, -0.6], [1.3, 0.55, 0.3]);
+      headParts.add(SPH(0.08, 1), "#8ae27a", [fx - 0.12, fy - 0.12, fz - 0.03], [0, 0.2, 0.7], [1.2, 0.5, 0.3]);
       break;
-    case `bunny`:
-      r.add(O(0.84, 0.27, 0.61), `#fff5dc`, [0, 0.58, 1.12], [-0.18, 0, 0]);
-      for (let side of [-1, 1]) {
-        r.add(
-          O(0.045, 0.055, 0.52),
-          `#70bde0`,
-          [side * 0.17, 0.77, 1.1],
-          [0, side * 0.65, 0],
-        );
-        for (let feather = 0; feather < 3; feather += 1)
-          r.add(
-            D(0.22, 0),
-            feather % 2 ? `#c4e9f6` : M,
-            [
-              side * (0.72 + feather * 0.18),
-              0.64 + feather * 0.05,
-              -0.08 - feather * 0.12,
-            ],
-            [0, side * 0.5, side * 0.16],
-            [1.25, 0.2, 1.8],
-          );
-      }
-      r.add(O(0.22, 0.2, 0.16), `#efb47b`, [0, 1.44, -1.08]);
-      break;
-    case `frog`:
-      r.add(
-        D(0.61, 0),
-        `#79b94a`,
-        [0, 0.56, 1.1],
-        [0, 0, 0],
-        [1.05, 0.28, 0.95],
-      );
-      r.add(O(0.06, 0.045, 0.66), `#c5df75`, [0, 0.72, 1.12], [-0.12, 0, 0]);
-      for (let side of [-1, 1]) {
-        r.add(
-          O(0.39, 0.075, 0.65),
-          `#ffce46`,
-          [side * 0.81, 0.73, 0.76],
-          [0, -side * 0.12, side * 0.1],
-        );
-        r.add(A(0.1, 0.2, 4), `#ffda55`, [side * 0.24, 0.83, 1.06]);
-      }
-      r.add(A(0.12, 0.31, 4), `#ffda55`, [0, 0.87, 1.06]);
-      break;
-  }
-  n.add(r.mesh());
-  let { driver: o, head: s, tail: d } = F(e);
-  n.add(o);
-  let p = [],
-    m = [],
-    g = (e, t) => {
-      let n = new E();
-      return (
-        n.add(k(e, e, t, 10), `#3a2430`, [0, 0, 0], [0, 0, Math.PI / 2]),
-        n.add(
-          k(e * 0.55, e * 0.55, t + 0.04, 8),
-          a,
-          [0, 0, 0],
-          [0, 0, Math.PI / 2],
-        ),
-        n.add(
-          k(e * 0.2, e * 0.2, t + 0.08, 6),
-          M,
-          [0, 0, 0],
-          [0, 0, Math.PI / 2],
-        ),
-        n.add(O(t + 0.02, e * 0.3, e * 2.02), `#2a1822`, [0, 0, 0]),
-        n.mesh()
-      );
-    };
-  for (let e of [1, -1]) {
-    let n = new c();
-    n.position.set(e * 0.8, 0.33, 0.78);
-    let r = g(0.33, 0.3);
-    (n.add(r), t.add(n), m.push(n), p.push(r));
-    let i = g(0.39, 0.4);
-    (i.position.set(e * 0.82, 0.39, -0.78), t.add(i), p.push(i));
-  }
-  let v = new S(new l(1.75, 2), P());
-  ((v.position.y = 0.95), (v.visible = !1), t.add(v));
-  let y = new S(
-    new _(1.25, 16),
-    new f({ color: `#2b1430`, transparent: !0, opacity: 0.32, depthWrite: !1 }),
-  );
-  return (
-    (y.rotation.x = -Math.PI / 2),
-    y.scale.set(0.85, 1.25, 1),
-    (y.renderOrder = 1),
-    {
-      root: t,
-      body: n,
-      driver: o,
-      head: s,
-      tail: d,
-      frontPivots: m,
-      wheels: p,
-      sparkPoints: [new h(0.82, 0.05, -1.05), new h(-0.82, 0.05, -1.05)],
-      exhausts: [new h(0.3, 0.95, -1.55), new h(-0.3, 0.95, -1.55)],
-      shield: v,
-      shadow: y,
     }
-  );
+    case "santa": {
+      headParts.add(TOR(0.32, 0.085, 8, 18), CREAM, [0, topY - 0.04, -0.02], [Math.PI / 2, 0, 0]);
+      headParts.add(CONE(0.3, 0.56, 12), "#f04155", [0, topY + 0.22, -0.04], [-0.25, 0, -0.22]);
+      headParts.add(SPH(0.11, 2), CREAM, [0.16, topY + 0.48, -0.17]);
+      break;
+    }
+    case "propeller": {
+      // Colorful striped beanie cap
+      headParts.add(SPH(0.34, 2), "#4fc3f7", [0, topY - 0.07, -0.02], [0, 0, 0], [1, 0.62, 1]);
+      headParts.add(TOR(0.31, 0.05, 8, 16), "#ffcf48", [0, topY - 0.08, -0.02], [Math.PI / 2, 0, 0]);
+      glossParts.add(CYL(0.03, 0.03, 0.14, 8), GOLD, [0, topY + 0.16, -0.02]);
+      spinner = new Group();
+      spinner.position.set(0, topY + 0.23, -0.02);
+      const sp = new Parts();
+      sp.add(SPH(0.055, 2), "#ff6b9d", [0, 0.01, 0]);
+      sp.add(BOX(0.48, 0.024, 0.095), "#ffcf48", [0.12, 0, 0], [0.18, 0, 0]);
+      sp.add(BOX(0.48, 0.024, 0.095), "#64e39a", [-0.12, 0, 0], [-0.18, 0, 0]);
+      spinner.add(sp.mesh(GLOSS));
+      headGroup.add(spinner);
+      break;
+    }
+    case "halo": {
+      const hp = new Parts();
+      hp.add(TOR(0.32, 0.042, 10, 24), "#ffe566", [0, 0, 0], [Math.PI / 2, 0, 0]);
+      haloMesh = hp.mesh(GLOSS);
+      haloMesh.position.set(0, topY + 0.34, -0.04);
+      headGroup.add(haloMesh);
+      break;
+    }
+    case "ribbon": {
+      for (const s of [-1, 1]) {
+        headParts.add(TOR(0.13, 0.045, 8, 16), "#ff83b8", [s * 0.36, topY - 0.03, 0.13], [Math.PI / 2, 0, s * 0.3]);
+        headParts.add(BOX(0.22, 0.08, 0.12), "#ffd34e", [s * 0.48, topY - 0.08, 0.16], [0, 0, s * 0.4]);
+      }
+      break;
+    }
+    case "starclip": {
+      for (const [x, y] of [[0.32, topY - 0.02], [0.41, topY + 0.08], [0.23, topY + 0.08]]) headParts.add(CONE(0.07, 0.18, 5), "#ffe066", [x, y, 0.42], [0, 0, 0.3]);
+      break;
+    }
+    case "bearcap": {
+      headParts.add(SPH(0.36, 2), "#c99163", [0, topY - 0.08, -0.02], [0, 0, 0], [1.05, 0.58, 0.9]);
+      for (const x of [-0.23, 0.23]) { headParts.add(SPH(0.13, 2), "#c99163", [x, topY + 0.18, 0]); headParts.add(SPH(0.07, 2), "#fff0c7", [x, topY + 0.18, 0.11]); }
+      break;
+    }
+    case "backpack": {
+      headParts.add(SPH(0.25, 2), "#8ad8ff", [0, -0.03, -0.38], [0, 0, 0], [1.1, 0.85, 0.48]);
+      headParts.add(TOR(0.16, 0.035, 8, 16), "#ff91c8", [0, 0.08, -0.48], [Math.PI / 2, 0, 0]);
+      break;
+    }
+  }
+  return { spinner, haloMesh };
 }
-function L(t, n, i = 160) {
-  let c = new Map(),
-    l = new o();
-  l.add(new s(`#fff4f8`, `#8a6a9a`, 1.6));
-  let u = new e(`#fff0e0`, 2.4);
-  (u.position.set(2, 3, 4), l.add(u));
-  let d = new a(30, 1, 0.1, 20);
-  (d.position.set(0.9, 1.75, 3.1), d.lookAt(0, 1.38, 0));
-  let f = new v(i, i, { samples: 4 });
-  f.texture.colorSpace = r;
-  let p = new Uint8Array(i * i * 4),
-    portraitCanvas = document.createElement(`canvas`);
-  portraitCanvas.width = portraitCanvas.height = i;
-  let g = portraitCanvas.getContext(`2d`),
-    _ = t.getRenderTarget(),
-    y = t.getClearColor(new m()),
-    b = t.getClearAlpha(),
-    x = t.toneMapping;
-  t.setClearColor(0, 0);
-  for (let e of n) {
-    let { driver: n } = F(e);
-    n.rotation.y = 0.35;
-    // Fit the complete dressed silhouette, including long ears and headgear.
-    n.updateWorldMatrix(!0, !0);
-    let min = new h(Infinity, Infinity, Infinity),
-      max = new h(-Infinity, -Infinity, -Infinity);
-    n.traverse((part) => {
+
+const STYLE_HAIR = { ink: "#171821", berry: "#ef75c7", sky: "#4d7ff2", mint: "#49b86d", sun: "#f4cf45" };
+const STYLE_OUTFIT = { coral: "#ff7b68", ocean: "#4f74ec", leaf: "#67c96b", lemon: "#f4d75b", lavender: "#a889e8" };
+function buildDriver(char, accessory = "none", style = {}) {
+  // Reference-matched human chibi roster: six rounded faces, graphic eyes, simple pastel outfits and hair silhouettes.
+  const driver = new Group();
+  const outfit = {
+    hamster: { hair: `#171821`, shirt: `#ff7b34`, trim: `#ffd84d`, skin: `#fff1dc`, shoe: `#ff9f3d`, style: `bob` },
+    hedgehog: { hair: `#345de8`, shirt: `#4f74ec`, trim: `#f7d84e`, skin: `#fff1dc`, shoe: `#516fe2`, style: `pigtail` },
+    sloth: { hair: `#41a459`, shirt: `#6cc96b`, trim: `#fff2d8`, skin: `#fff1dc`, shoe: `#4caa62`, style: `green` },
+    redpanda: { hair: `#ef75c7`, shirt: `#f49ad5`, trim: `#ffb8e4`, skin: `#fff1dc`, shoe: `#ec72bb`, style: `pink` },
+    bunny: { hair: `#e47731`, shirt: `#ef8734`, trim: `#3d8ce8`, skin: `#fff1dc`, shoe: `#e8792f`, style: `orange` },
+    frog: { hair: `#f2cf45`, shirt: `#f6d75b`, trim: `#ffeaa2`, skin: `#fff1dc`, shoe: `#e8bd34`, style: `blonde` },
+  }[char.id] || { hair: `#345de8`, shirt: `#66a8f2`, trim: `#fff`, skin: `#fff1dc`, shoe: `#4e8de2`, style: `bob` };
+  if (style.hairColor && STYLE_HAIR[style.hairColor]) outfit.hair = STYLE_HAIR[style.hairColor];
+  if (style.outfitColor && STYLE_OUTFIT[style.outfitColor]) { outfit.shirt = STYLE_OUTFIT[style.outfitColor]; outfit.shoe = STYLE_OUTFIT[style.outfitColor]; }
+  const torso = new Parts(), torsoGloss = new Parts();
+  torso.add(SPH(0.42, 2), outfit.shirt, [0, 0.88, -0.24], [0, 0, 0], [0.92, 1.05, 0.72]);
+  torso.add(SPH(0.29, 2), outfit.skin, [0, 0.94, 0.05], [0, 0, 0], [0.84, 0.82, 0.32]);
+  torso.add(TOR(0.27, 0.08, 8, 18), outfit.trim, [0, 1.18, -0.28], [Math.PI / 2, 0, 0]);
+  torso.limb([0.3, 1.04, -0.2], [0.48, 0.72, 0.12], 0.105, outfit.shirt);
+  torso.limb([-0.3, 1.04, -0.2], [-0.48, 0.72, 0.12], 0.105, outfit.shirt);
+  torso.add(SPH(0.13, 2), outfit.skin, [0.49, 0.7, 0.13], [0, 0, 0], [1.15, 0.8, 0.45]);
+  torso.add(SPH(0.13, 2), outfit.skin, [-0.49, 0.7, 0.13], [0, 0, 0], [1.15, 0.8, 0.45]);
+  torso.limb([0.16, 0.62, -0.02], [0.14, 0.28, 0.02], 0.14, outfit.shirt);
+  torso.limb([-0.16, 0.62, -0.02], [-0.14, 0.28, 0.02], 0.14, outfit.shirt);
+  torso.add(BOX(0.3, 0.1, 0.22), outfit.shoe, [0.14, 0.11, 0.08]);
+  torso.add(BOX(0.3, 0.1, 0.22), outfit.shoe, [-0.14, 0.11, 0.08]);
+  torsoGloss.add(SPH(0.055, 1), outfit.trim, [0, 0.91, 0.31]);
+  torsoGloss.add(SPH(0.045, 1), outfit.trim, [0, 0.75, 0.31]);
+  if (accessory === `wings`) {
+    for (const side of [-1, 1]) for (let f = 0; f < 3; f += 1)
+      torso.add(SPH(0.17 - f * 0.02, 2), f === 1 ? `#eef8ff` : CREAM, [side * (0.42 + f * 0.15), 1.1 + f * 0.08, -0.64 - f * 0.03], [0.1, -side * 0.25, -side * (0.55 + f * 0.12)], [0.65, 1.65 - f * 0.15, 0.34]);
+  }
+  driver.add(torso.mesh(PLUSH));
+  driver.add(torsoGloss.mesh(GLOSS));
+
+  const head = new Group();
+  head.position.set(0, 1.57, -0.2);
+  head.scale.setScalar(1.08);
+  const face = new Parts(), gloss = new Parts();
+  face.add(SPH(0.52, 2), outfit.skin, [0, 0.02, 0], [0, 0, 0], [1.0, 1.02, 0.8]);
+  // Hair masses and the defining six reference hairstyles; no animal ears, muzzles or tails remain.
+  face.add(SPH(0.54, 2), outfit.hair, [0, 0.29, -0.02], [0, 0, 0], [1.02, 0.52, 0.82]);
+  if (outfit.style === `bob`) {
+    for (const x of [-0.4, 0.4]) face.add(SPH(0.24, 2), outfit.hair, [x, 0.02, -0.02], [0, 0, x * 0.12], [0.92, 1.42, 0.78]);
+    for (const x of [-0.28, 0, 0.28]) face.add(BOX(0.22, 0.24, 0.14), outfit.hair, [x, 0.29 + (x === 0 ? 0.04 : 0), 0.42]);
+  } else if (outfit.style === `pigtail`) {
+    for (const x of [-0.48, 0.48]) { face.add(SPH(0.22, 2), outfit.hair, [x, 0.18, 0], [0, 0, 0], [1, 1.4, 0.82]); face.add(SPH(0.18, 2), outfit.hair, [x * 1.1, -0.05, 0.02]); }
+    for (const x of [-0.28, 0, 0.28]) face.add(BOX(0.24, 0.25, 0.14), outfit.hair, [x, 0.29, 0.42]);
+  } else if (outfit.style === `green`) {
+    face.add(SPH(0.24, 2), outfit.hair, [0.28, 0.47, 0.02], [0, 0, -0.35], [0.8, 1.45, 0.72]);
+    for (const x of [-0.3, -0.08, 0.14, 0.34]) face.add(BOX(0.22, 0.24, 0.14), outfit.hair, [x, 0.31, 0.42]);
+  } else if (outfit.style === `pink`) {
+    for (const x of [-0.48, 0.48]) { face.add(SPH(0.27, 2), outfit.hair, [x, 0.37, 0], [0, 0, 0], [1.1, 0.9, 0.82]); face.add(SPH(0.2, 2), outfit.hair, [x, 0.08, 0.03]); }
+    for (const x of [-0.28, 0, 0.28]) face.add(BOX(0.24, 0.25, 0.14), outfit.hair, [x, 0.31, 0.42]);
+  } else if (outfit.style === `orange`) {
+    for (const x of [-0.43, 0.43]) { face.add(SPH(0.28, 2), outfit.hair, [x, 0.4, 0], [0, 0, 0], [1.08, 0.95, 0.84]); face.add(SPH(0.16, 2), outfit.hair, [x * 1.12, 0.12, 0.02]); }
+    for (const x of [-0.28, 0, 0.28]) face.add(BOX(0.24, 0.25, 0.14), outfit.hair, [x, 0.31, 0.42]);
+  } else {
+    for (const x of [-0.35, 0.35]) face.add(SPH(0.24, 2), outfit.hair, [x, 0.23, 0], [0, 0, 0], [1.05, 1.25, 0.8]);
+    face.add(BOX(0.22, 0.4, 0.16), outfit.hair, [0.38, 0.08, 0.42]);
+    for (const x of [-0.28, 0, 0.28]) face.add(BOX(0.24, 0.25, 0.14), outfit.hair, [x, 0.32, 0.42]);
+  }
+  // The reference's simple graphic face: two large dark oval eyes, tiny mouth and soft cheeks.
+  for (const x of [-0.18, 0.18]) {
+    gloss.add(SPH(0.075, 2), INK, [x, 0.02, 0.49], [0, 0, 0], [0.82, 1.22, 0.38]);
+    gloss.add(SPH(0.026, 1), CREAM, [x + 0.018, 0.055, 0.525]);
+  }
+  gloss.add(SPH(0.034, 1), INK, [0, -0.16, 0.5], [0, 0, 0], [1.4, 0.45, 0.3]);
+  face.add(SPH(0.08, 2), `#ff9eae`, [-0.32, -0.11, 0.46], [0, 0, 0], [1.1, 0.55, 0.25]);
+  face.add(SPH(0.08, 2), `#ff9eae`, [0.32, -0.11, 0.46], [0, 0, 0], [1.1, 0.55, 0.25]);
+  const { spinner, haloMesh } = addAccessoryToHead(face, gloss, head, char.id, accessory);
+  head.add(face.mesh(PLUSH));
+  head.add(gloss.mesh(GLOSS));
+  driver.add(head);
+  return { driver, head, tail: null, spinner, haloMesh };
+}
+
+function buildChassisParts(char, kartId) {
+  const p = new Parts();
+  const g = new Parts();
+  const primary = char.kart;
+  const accent = char.kartAccent;
+
+  // Common cockpit base: steering column, steering wheel, seat cushion, dual exhausts
+  const addCockpitAndExhaust = (seatHex, backHex, pipeHex) => {
+    p.add(BOX(0.8, 0.14, 0.64), seatHex, [0, 0.6, -0.34]);
+    p.add(SPH(0.45, 2), backHex, [0, 0.92, -0.72], [-0.1, 0, 0], [1.0, 0.88, 0.25]);
+    p.add(CYL(0.045, 0.045, 0.5, 8), INK, [0, 0.78, 0.42], [-0.9, 0, 0]);
+    g.add(TOR(0.21, 0.048, 8, 16), INK, [0, 0.96, 0.3], [-0.55, 0, 0]);
+    for (const s of [1, -1]) {
+      g.add(CYL(0.11, 0.13, 0.52, 10), pipeHex, [s * 0.32, 0.78, -1.26], [-1.1, 0, 0]);
+      g.add(CYL(0.13, 0.11, 0.1, 10), CREAM, [s * 0.32, 0.89, -1.48], [-1.1, 0, 0]);
+    }
+  };
+
+  if (kartId === "cake") {
+    // === STRAWBERRY SHORTCAKE CAR ===
+    p.add(CYL(0.88, 0.92, 0.34, 18), "#ffe8b6", [0, 0.46, 0.05], [0, 0, 0], [0.95, 1, 1.38]);
+    p.add(CYL(0.9, 0.9, 0.14, 18), "#ff8cb8", [0, 0.45, 0.05], [0, 0, 0], [0.97, 1, 1.4]);
+    p.add(CYL(0.86, 0.88, 0.12, 18), CREAM, [0, 0.63, 0.05], [0, 0, 0], [0.94, 1, 1.36]);
+    // Whipped cream scallops around the cake rim
+    for (let i = 0; i < 12; i += 1) {
+      const a = (i / 12) * Math.PI * 2;
+      p.add(SPH(0.14, 2), CREAM, [Math.cos(a) * 0.76, 0.71, 0.05 + Math.sin(a) * 1.12]);
+    }
+    // Giant glossy strawberries on nose & rear spoiler
+    for (const [x, y, z, sc] of [
+      [0, 0.84, 1.05, 1.15],
+      [-0.48, 1.38, -1.06, 0.9],
+      [0, 1.42, -1.06, 1.05],
+      [0.48, 1.38, -1.06, 0.9],
+    ]) {
+      g.add(SPH(0.19 * sc, 2), "#ff3b6b", [x, y, z], [0, 0, 0], [0.95, 1.25, 0.95]);
+      p.add(CONE(0.14 * sc, 0.09 * sc, 6), "#63cc63", [x, y + 0.17 * sc, z], [Math.PI, 0, 0]);
+    }
+    // Wafer spoiler & biscuit bumper
+    p.add(BOX(1.56, 0.1, 0.36), "#ff9ec4", [0, 1.24, -1.06], [0.08, 0, 0]);
+    for (const s of [-1, 1]) p.add(CYL(0.055, 0.055, 0.55, 8), "#ffd699", [s * 0.56, 0.98, -1.04]);
+    p.add(CYL(0.12, 0.12, 1.42, 12), CREAM, [0, 0.34, 1.42], [0, 0, Math.PI / 2]);
+    addCockpitAndExhaust("#ff9ec4", "#ff74a8", "#ffd480");
+    return { p, g, rimHex: "#ff9ec4", tireHex: "#66403c" };
+  }
+
+  if (kartId === "sleigh") {
+    // === RUDOLPH SLEIGH CAR ===
+    g.add(BOX(1.34, 0.3, 1.98), "#e63946", [0, 0.48, -0.02]);
+    g.add(SPH(0.68, 2), "#e63946", [0, 0.56, 1.06], [0, 0, 0], [0.98, 0.52, 0.95]);
+    // Golden sleigh runners along both sides + curled tips
+    for (const s of [-1, 1]) {
+      g.add(BOX(0.14, 0.1, 2.55), GOLD, [s * 0.8, 0.24, 0.02]);
+      g.add(TOR(0.24, 0.055, 8, 16), GOLD, [s * 0.8, 0.44, 1.32], [0, Math.PI / 2, 0]);
+      g.add(BOX(0.24, 0.32, 1.35), "#c92a38", [s * 0.72, 0.54, -0.1]);
+      g.add(BOX(0.26, 0.08, 1.38), GOLD, [s * 0.72, 0.72, -0.1]);
+      // Cute golden reindeer antlers on front hood
+      g.add(CYL(0.04, 0.05, 0.42, 8), "#d9984a", [s * 0.28, 0.92, 1.08], [0.25, 0, -s * 0.45]);
+      g.add(CYL(0.03, 0.035, 0.24, 8), "#d9984a", [s * 0.42, 1.04, 1.12], [0.1, 0, -s * 0.95]);
+    }
+    // Glowing red Rudolph nose on front!
+    g.add(SPH(0.17, 2), "#ff2e4c", [0, 0.62, 1.66]);
+    // Gift box on rear deck
+    p.add(BOX(0.68, 0.46, 0.54), "#3ec97c", [0, 0.94, -1.04]);
+    g.add(BOX(0.72, 0.1, 0.58), GOLD, [0, 0.94, -1.04]);
+    g.add(BOX(0.12, 0.5, 0.58), GOLD, [0, 0.94, -1.04]);
+    // Festive spoiler arch
+    g.add(BOX(1.5, 0.09, 0.34), GOLD, [0, 1.3, -1.08], [0.1, 0, 0]);
+    addCockpitAndExhaust("#7d2431", "#e63946", GOLD);
+    return { p, g, rimHex: GOLD, tireHex: "#3e2226" };
+  }
+
+  if (kartId === "acorn") {
+    // === GOLDEN ACORN CAR ===
+    g.add(SPH(0.78, 2), "#d98b3a", [0, 0.52, 0.34], [0, 0, 0], [0.95, 0.62, 1.52]);
+    // Textured acorn cap shell wrapping the rear
+    p.add(SPH(0.84, 2), "#7a4a2a", [0, 0.64, -0.68], [0, 0, 0], [0.98, 0.78, 0.92]);
+    p.add(CYL(0.12, 0.09, 0.48, 8), "#5c341d", [0, 1.28, -1.12], [-0.55, 0, 0]);
+    // Woodland leaf wings on sides & rear
+    for (const s of [-1, 1]) {
+      p.add(SPH(0.36, 2), "#6ecf65", [s * 0.88, 0.64, -0.05], [0.1, -s * 0.3, s * 0.18], [1.25, 0.22, 1.65]);
+      p.add(SPH(0.28, 2), "#98e677", [s * 0.55, 1.24, -1.08], [0.2, 0, -s * 0.35], [1.5, 0.22, 0.85]);
+      g.add(SPH(0.12, 2), "#ffe999", [s * 0.42, 0.6, 1.32]);
+    }
+    p.add(CYL(0.11, 0.11, 1.36, 10), "#f3d8a0", [0, 0.34, 1.46], [0, 0, Math.PI / 2]);
+    addCockpitAndExhaust("#6b3f22", "#8f552d", "#e3b25a");
+    return { p, g, rimHex: "#8be072", tireHex: "#473022" };
+  }
+
+  if (kartId === "cloudjet") {
+    // === CLOUD JET CAR ===
+    g.add(SPH(0.72, 2), "#f4fbff", [0, 0.52, 0.22], [0, 0, 0], [0.95, 0.55, 1.68]);
+    g.add(BOX(0.46, 0.12, 1.7), "#6bd5ff", [0, 0.84, 0.35]);
+    // Fluffy cloud clusters along sidepods
+    for (const s of [-1, 1]) {
+      for (const [dz, r, dy] of [[-0.55, 0.28, 0.52], [-0.08, 0.34, 0.58], [0.42, 0.26, 0.5]]) {
+        p.add(SPH(r, 2), CREAM, [s * 0.78, dy, dz]);
+      }
+      // Sky turbine jets
+      g.add(CYL(0.17, 0.2, 0.72, 12), "#58c7ff", [s * 0.54, 0.86, -1.08], [Math.PI / 2, 0, 0]);
+      g.add(CYL(0.12, 0.12, 0.12, 12), "#ffdf6b", [s * 0.54, 0.86, -1.44], [Math.PI / 2, 0, 0]);
+    }
+    // Pastel rainbow arch rear wing!
+    for (const [rad, hex] of [
+      [0.86, "#ff87b2"],
+      [0.76, "#ffd666"],
+      [0.66, "#7ce8a2"],
+      [0.56, "#75d5ff"],
+    ]) {
+      g.add(TOR(rad, 0.055, 8, 22), hex, [0, 0.78, -1.08], [0.15, 0, 0], [1, 0.82, 1]);
+    }
+    addCockpitAndExhaust("#75d5ff", "#a4e5ff", "#75d5ff");
+    return { p, g, rimHex: "#75d5ff", tireHex: "#3a455e" };
+  }
+
+  if (kartId === "crown") {
+    // === ROYAL CROWN CAR ===
+    g.add(BOX(1.38, 0.28, 2.04), "#fff9f0", [0, 0.44, 0]);
+    g.add(SPH(0.68, 2), "#fff9f0", [0, 0.56, 1.08], [0, 0, 0], [1.0, 0.52, 0.98]);
+    g.add(BOX(0.32, 0.08, 1.8), GOLD, [0, 0.62, 0.35]);
+    for (const s of [-1, 1]) {
+      g.add(BOX(0.36, 0.32, 1.32), GOLD, [s * 0.74, 0.48, -0.05]);
+      g.add(BOX(0.18, 0.12, 1.24), "#ff6b9d", [s * 0.82, 0.54, -0.05]);
+      g.add(SPH(0.11, 2), "#ff5c93", [s * 0.46, 0.62, 1.34]);
+      g.add(CYL(0.05, 0.05, 0.52, 8), GOLD, [s * 0.58, 1.02, -1.04]);
+    }
+    // Golden crown hood ornament
+    g.add(CYL(0.19, 0.15, 0.12, 10), GOLD, [0, 0.86, 1.18]);
+    for (const x of [-0.14, 0, 0.14]) {
+      g.add(CONE(0.06, x === 0 ? 0.24 : 0.17, 8), "#ffe066", [x, 0.98, 1.18]);
+      g.add(SPH(0.035, 1), "#ff5c93", [x, x === 0 ? 1.11 : 1.07, 1.18]);
+    }
+    // Royal crown rear spoiler
+    g.add(BOX(1.62, 0.1, 0.4), GOLD, [0, 1.28, -1.08], [0.12, 0, 0]);
+    g.add(BOX(1.56, 0.06, 0.32), "#ff6b9d", [0, 1.34, -1.08], [0.12, 0, 0]);
+    for (const x of [-0.55, 0, 0.55]) {
+      g.add(CONE(0.08, x === 0 ? 0.26 : 0.18, 8), GOLD, [x, 1.46, -1.08]);
+      g.add(SPH(0.045, 1), "#75e3ff", [x, x === 0 ? 1.6 : 1.56, -1.08]);
+    }
+    g.add(CYL(0.13, 0.13, 1.5, 12), GOLD, [0, 0.34, 1.46], [0, 0, Math.PI / 2]);
+    addCockpitAndExhaust("#d93870", "#ff6b9d", GOLD);
+    return { p, g, rimHex: GOLD, tireHex: "#3a2342" };
+  }
+
+  if (kartId === "bubblecar") {
+    g.add(SPH(0.8, 2), "#8fe8ff", [0, 0.58, 0.12], [0, 0, 0], [1.0, 0.58, 1.45]);
+    for (const s of [-1, 1]) { p.add(TOR(0.34, 0.08, 10, 20), "#ff91c8", [s * 0.72, 0.54, 0.1], [Math.PI / 2, 0, 0]); g.add(SPH(0.18, 2), "#fff2a8", [s * 0.83, 0.64, 0.86]); }
+    g.add(TOR(0.74, 0.07, 10, 24), "#ff91c8", [0, 1.28, -1.05], [0.1, 0, 0]);
+    addCockpitAndExhaust("#ffb4d9", "#8fe8ff", "#ff91c8");
+    return { p, g, rimHex: "#ff91c8", tireHex: "#40334f" };
+  }
+  if (kartId === "rainbow") {
+    g.add(BOX(1.4, 0.26, 2.05), "#fff7ef", [0, 0.43, 0]);
+    for (const [x, hex] of [[-0.55, "#ff87b2"], [-0.18, "#ffd666"], [0.18, "#7ce8a2"], [0.55, "#75d5ff"]]) g.add(BOX(0.22, 0.1, 1.55), hex, [x, 0.67, 0.1], [0, 0, x * 0.12]);
+    g.add(TOR(0.72, 0.06, 10, 24), "#ff87b2", [0, 1.32, -1.08], [0.15, 0, 0]);
+    g.add(BOX(1.6, 0.08, 0.32), "#7ce8a2", [0, 1.4, -1.08], [0.12, 0, 0]);
+    addCockpitAndExhaust("#cbb7ef", "#ff9bcf", "#7ce8a2");
+    return { p, g, rimHex: "#ffd666", tireHex: "#3a455e" };
+  }
+
+  // === DEFAULT CHARACTER-SIGNATURE KART (upgraded smoother, brighter, cuter) ===
+  g.add(BOX(1.36, 0.26, 2.0), primary, [0, 0.42, 0]);
+  g.add(BOX(0.36, 0.3, 1.26), accent, [0.72, 0.44, -0.05]);
+  g.add(BOX(0.36, 0.3, 1.26), accent, [-0.72, 0.44, -0.05]);
+  g.add(CYL(0.13, 0.13, 1.5, 12), CREAM, [0, 0.33, 1.45], [0, 0, Math.PI / 2]);
+  p.add(BOX(0.92, 0.4, 0.46), "#6d4854", [0, 0.62, -0.98]);
+  for (const s of [1, -1]) {
+    g.add(BOX(0.06, 0.45, 0.06), INK, [s * 0.55, 1.05, -1.02]);
+    // Cute round glowing headlights
+    g.add(SPH(0.12, 2), "#fff9c4", [s * 0.44, 0.58, 1.28], [0, 0, 0], [1, 1, 0.55]);
+  }
+  g.add(BOX(1.55, 0.08, 0.38), accent, [0, 1.27, -1.08], [0.12, 0, 0]);
+  g.add(BOX(1.55, 0.05, 0.4), primary, [0, 1.32, -1.08], [0.12, 0, 0]);
+
+  // Cute nose silhouette per character
+  switch (char.id) {
+    case "hamster":
+      g.add(SPH(0.56, 2), primary, [0, 0.58, 1.06], [0, 0, 0], [1, 0.54, 1]);
+      g.add(CYL(0.16, 0.16, 0.08, 12), GOLD, [0, 0.62, 1.54], [Math.PI / 2, 0, 0]);
+      g.add(BOX(0.62, 0.065, 0.05), "#8c5439", [0, 0.62, 1.61], [0, 0, 0.35]);
+      g.add(BOX(0.065, 0.62, 0.05), "#8c5439", [0, 0.62, 1.61], [0, 0, 0.35]);
+      break;
+    case "hedgehog":
+      g.add(SPH(0.56, 2), "#84c265", [0, 0.56, 1.08], [0, 0, 0], [1, 0.42, 1.15]);
+      for (const s of [-1, 1]) {
+        p.add(SPH(0.24, 2), "#67ab54", [s * 0.78, 0.66, -0.05], [0.2, 0, -s * 0.5], [0.9, 1.2, 0.45]);
+      }
+      break;
+    case "sloth":
+      g.add(SPH(0.58, 2), "#eef6ff", [0, 0.56, 1.1], [0, 0, 0], [1, 0.56, 1]);
+      g.add(SPH(0.26, 2), "#7ee8ff", [0, 0.68, 1.46], [0, 0, 0], [1, 0.62, 0.28]);
+      break;
+    case "redpanda":
+      g.add(SPH(0.58, 2), primary, [0, 0.55, 1.08], [0, 0, 0], [1.05, 0.48, 1.1]);
+      g.add(BOX(0.14, 0.05, 0.72), GOLD, [0, 0.77, 1.05], [-0.1, 0, 0]);
+      break;
+    case "bunny":
+      g.add(SPH(0.56, 2), "#fff6fc", [0, 0.56, 1.08], [0, 0, 0], [1.05, 0.52, 1.05]);
+      for (const s of [-1, 1]) {
+        p.add(SPH(0.24, 2), CREAM, [s * 0.84, 0.64, -0.12], [0, s * 0.4, s * 0.16], [1.15, 0.25, 1.65]);
+      }
+      break;
+    case "frog":
+      g.add(SPH(0.6, 2), "#78cc62", [0, 0.55, 1.08], [0, 0, 0], [1.05, 0.36, 1.0]);
+      g.add(CONE(0.12, 0.28, 8), GOLD, [0, 0.86, 1.06]);
+      break;
+  }
+
+  addCockpitAndExhaust("#57374b", accent, accent);
+  return { p, g, rimHex: accent, tireHex: "#3a2434" };
+}
+
+function buildKart(char, loadout = {}) {
+  const kartId = loadout?.kart || "default";
+  const accessory = loadout?.accessory || "none";
+
+  const root = new Group();
+  const body = new Group();
+  root.add(body);
+
+  const { p, g, rimHex, tireHex } = buildChassisParts(char, kartId);
+  if (p.list.length) body.add(p.mesh(PLUSH));
+  if (g.list.length) body.add(g.mesh(GLOSS));
+
+  const { driver, head, tail, spinner, haloMesh } = buildDriver(char, accessory, loadout);
+  body.add(driver);
+
+  const wheels = [];
+  const frontPivots = [];
+  const makeWheel = (rad, width) => {
+    const wp = new Parts();
+    wp.add(CYL(rad, rad, width, 14), tireHex, [0, 0, 0], [0, 0, Math.PI / 2]);
+    wp.add(CYL(rad * 0.56, rad * 0.56, width + 0.04, 12), rimHex, [0, 0, 0], [0, 0, Math.PI / 2]);
+    wp.add(CYL(rad * 0.22, rad * 0.22, width + 0.08, 8), CREAM, [0, 0, 0], [0, 0, Math.PI / 2]);
+    wp.add(BOX(width + 0.02, rad * 0.28, rad * 2.02), "#2a1826", [0, 0, 0]);
+    return wp.mesh(PLUSH);
+  };
+
+  for (const s of [1, -1]) {
+    const pivot = new Group();
+    pivot.position.set(s * 0.8, 0.33, 0.78);
+    const fw = makeWheel(0.33, 0.3);
+    pivot.add(fw);
+    root.add(pivot);
+    frontPivots.push(pivot);
+    wheels.push(fw);
+
+    const rw = makeWheel(0.39, 0.4);
+    rw.position.set(s * 0.82, 0.39, -0.78);
+    root.add(rw);
+    wheels.push(rw);
+  }
+
+  const shield = new Mesh(new IcoGeo(1.78, 2), bubbleMaterial());
+  shield.position.y = 0.95;
+  shield.visible = false;
+  root.add(shield);
+
+  const shadow = new Mesh(
+    new CircleGeo(1.25, 18),
+    new BasicMat({ color: "#3d2248", transparent: true, opacity: 0.24, depthWrite: false }),
+  );
+  shadow.rotation.x = -Math.PI / 2;
+  shadow.scale.set(0.85, 1.25, 1);
+  shadow.renderOrder = 1;
+
+  return {
+    root,
+    body,
+    driver,
+    head,
+    tail,
+    spinner,
+    haloMesh,
+    frontPivots,
+    wheels,
+    sparkPoints: [new Vec3(0.82, 0.05, -1.05), new Vec3(-0.82, 0.05, -1.05)],
+    exhausts: [new Vec3(0.32, 0.94, -1.55), new Vec3(-0.32, 0.94, -1.55)],
+    shield,
+    shadow,
+  };
+}
+
+function renderPortraits(renderer, chars, size = 160) {
+  const out = new Map();
+  const scene = new Scene();
+  // Bright cheerful studio lighting for cute portraits
+  scene.add(new HemiLight("#ffffff", "#ffd6ee", 2.0));
+  const key = new DirLight("#fff8eb", 2.3);
+  key.position.set(2.2, 3.2, 4.2);
+  scene.add(key);
+  const rim = new DirLight("#bfe8ff", 0.95);
+  rim.position.set(-2.5, 2.0, -2.0);
+  scene.add(rim);
+
+  const cam = new PerspCamera(29, 1, 0.1, 20);
+  const rt = new RenderTarget(size, size, { samples: 4 });
+  rt.texture.colorSpace = SRGBColorSpace;
+  const px = new Uint8Array(size * size * 4);
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = size;
+  const ctx = canvas.getContext("2d");
+
+  const prevRT = renderer.getRenderTarget();
+  const prevCol = renderer.getClearColor(new Color());
+  const prevAlpha = renderer.getClearAlpha();
+  const prevTM = renderer.toneMapping;
+  renderer.setClearColor(0, 0);
+
+  for (const ch of chars) {
+    const { driver } = buildDriver(ch, "none");
+    driver.rotation.y = 0.32;
+    driver.updateWorldMatrix(true, true);
+    const min = new Vec3(Infinity, Infinity, Infinity);
+    const max = new Vec3(-Infinity, -Infinity, -Infinity);
+    driver.traverse((part) => {
       if (!part.geometry) return;
       part.geometry.computeBoundingBox();
-      let bounds = part.geometry.boundingBox;
-      for (let x of [bounds.min.x, bounds.max.x])
-        for (let y of [bounds.min.y, bounds.max.y])
-          for (let z of [bounds.min.z, bounds.max.z]) {
-            let point = new h(x, y, z).applyMatrix4(part.matrixWorld);
-            min.min(point);
-            max.max(point);
+      const b = part.geometry.boundingBox;
+      for (const x of [b.min.x, b.max.x])
+        for (const y of [b.min.y, b.max.y])
+          for (const z of [b.min.z, b.max.z]) {
+            const pt = new Vec3(x, y, z).applyMatrix4(part.matrixWorld);
+            min.min(pt);
+            max.max(pt);
           }
     });
-    let center = min.clone().add(max).multiplyScalar(0.5),
-      size = max.clone().sub(min),
-      distance =
-        (Math.max(size.x, size.y) * 0.6) / Math.tan(Math.PI / 12) +
-        size.z * 0.3;
-    d.position.set(
-      center.x + distance * 0.25,
-      center.y + distance * 0.1,
-      center.z + distance,
-    );
-    d.lookAt(center);
-    (l.add(n),
-      t.setRenderTarget(f),
-      t.clear(),
-      t.render(l, d),
-      t.readRenderTargetPixels(f, 0, 0, i, i, p));
-    let r = g.createImageData(i, i);
-    for (let e = 0; e < i; e += 1) {
-      let t = (i - 1 - e) * i * 4;
-      r.data.set(p.subarray(t, t + i * 4), e * i * 4);
+    const center = min.clone().add(max).multiplyScalar(0.5);
+    const sz = max.clone().sub(min);
+    const dist = (Math.max(sz.x, sz.y) * 0.56) / Math.tan(Math.PI / 12) + sz.z * 0.3;
+    cam.position.set(center.x + dist * 0.24, center.y + dist * 0.08, center.z + dist);
+    cam.lookAt(center);
+
+    scene.add(driver);
+    renderer.setRenderTarget(rt);
+    renderer.clear();
+    renderer.render(scene, cam);
+    renderer.readRenderTargetPixels(rt, 0, 0, size, size, px);
+
+    const img = ctx.createImageData(size, size);
+    for (let y = 0; y < size; y += 1) {
+      const row = (size - 1 - y) * size * 4;
+      img.data.set(px.subarray(row, row + size * 4), y * size * 4);
     }
-    (g.clearRect(0, 0, i, i),
-      g.putImageData(r, 0, 0),
-      c.set(e.id, portraitCanvas.toDataURL(`image/png`)),
-      l.remove(n),
-      n.traverse((e) => e.geometry?.dispose()));
+    ctx.clearRect(0, 0, size, size);
+    ctx.putImageData(img, 0, 0);
+    out.set(ch.id, canvas.toDataURL("image/png"));
+    scene.remove(driver);
+    driver.traverse((part) => part.geometry?.dispose());
   }
-  return (
-    t.setRenderTarget(_),
-    t.setClearColor(y, b),
-    (t.toneMapping = x),
-    f.dispose(),
-    c
-  );
+
+  renderer.setRenderTarget(prevRT);
+  renderer.setClearColor(prevCol, prevAlpha);
+  renderer.toneMapping = prevTM;
+  rt.dispose();
+  return out;
 }
-export {
-  E as Parts,
-  T as TOON,
-  P as bubbleMaterial,
-  I as buildKart,
-  L as renderPortraits,
-};
+
+export { Parts, TOON, PLUSH, GLOSS, bubbleMaterial, buildKart, renderPortraits };
