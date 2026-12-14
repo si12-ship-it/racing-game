@@ -72,6 +72,20 @@ const CHARACTER_ABILITIES = {
   bunny: { id: `cloudHop`, name: `구름 점프`, cooldown: 9.5, duration: 1.15, color: `#74d6ff` },
   frog: { id: `pondSkip`, name: `연못 스킵`, cooldown: 9, duration: 3.2, color: `#8be06e` },
 };
+function hardenPts(def) {
+  const out = [], keep = [def.rampPt, def.short.from, def.short.to];
+  let side = 1;
+  def.pts.forEach((p, i) => {
+    out.push(p);
+    const q = def.pts[i + 1];
+    if (!q || i === 0) return;
+    const mx = (p[0] + q[0]) / 2, mz = (p[1] + q[1]) / 2, dx = q[0] - p[0], dz = q[1] - p[1], len = Math.hypot(dx, dz);
+    if (len < 40 || keep.some((k) => Math.hypot(k[0] - mx, k[1] - mz) < 30)) return;
+    out.push([mx - (dz / len) * 7 * side, mz + (dx / len) * 7 * side, (p[2] + q[2]) / 2 + (side > 0 ? 4 : -0.5)]);
+    side = -side;
+  });
+  return out;
+}
 function abilityFor(e) { return CHARACTER_ABILITIES[e?.id] || CHARACTER_ABILITIES.hamster; }
 var V = new A(0, 1, 0);
 function H(e) {
@@ -1627,6 +1641,26 @@ var Y = class {
       let r = e.kart,
         i = r.forward.clone();
       switch (n) {
+        case `star`:
+          (e.shieldTime = 4.5), r.boost(4.5, 1.12), this.fx.confetti(e.position, 30, 1), this.hooks.sfx(`shieldUp`, e.position);
+          break;
+        case `lightning`:
+          for (let o of t.slice(0, Math.max(0, t.indexOf(e)))) {
+            if (o.finished) continue;
+            if (o.shielded) (o.shieldTime = 0), this.fx.bubblePop(o.position), this.hooks.blocked(o);
+            else o.kart.spinOut(0.9, 0.55), o.bounce(1.2), this.fx.ring(o.position, `#8fd8ff`, 20, 8, 1), this.hooks.hit(o, e, `bee`);
+          }
+          this.hooks.sfx(`beeHit`, e.position);
+          break;
+        case `magnet`: {
+          let o = t[t.indexOf(e) - 1];
+          if (o && !o.finished) {
+            if (o.shielded) (o.shieldTime = 0), this.fx.bubblePop(o.position), this.hooks.blocked(o);
+            else o.kart.stick(1.2), (o.goo = 1.2), this.hooks.hit(o, e, `taffy`);
+          }
+          r.boost(1.8, 1.15), this.fx.ring(e.position, `#ff5f8f`, 18, 7, 0.6), this.hooks.sfx(`pepper`, e.position);
+          break;
+        }
         case `shield`:
           ((e.shieldTime = I.items.shieldSeconds),
             this.fx.ring(e.position, `#9ff4ff`, 18, 6, 1),
@@ -2132,7 +2166,7 @@ var Y = class {
         (this.def = def),
         (this.roadPal = Object.fromEntries(Object.entries(rp).map(([k, v]) => [k, new E(v)]))),
         (this.main = new U(
-          def.pts.map(([e, t, n]) => ({ x: e, y: n, z: t })),
+          hardenPts(def).map(([e, t, n]) => ({ x: e, y: n, z: t })),
           { closed: !0, step: 1, halfWidth: 8 },
         )),
         this.main.length);
@@ -2234,6 +2268,13 @@ var Y = class {
     }
     buildThemedObstacles() {
       const props = new p();
+      this.solids = [];
+      const extra = [[0.12, 1.8], [0.53, -1.6], [0.67, 1.5], [0.91, -2]];
+      const solid = (ratio, lateral, w, d) => {
+        const s = this.main.length * ratio, pos = at(ratio, lateral);
+        this.physics.addStaticBox(pos, new A(w, 4, d), new n().setFromAxisAngle(new A(0, 1, 0), this.main.yawAt(s)), 0, J(q.WALL, q.KART | q.DEBRIS));
+        this.solids.push({ position: pos, radius: w / 2, hazard: !0 });
+      };
       const add = (mesh, at, yaw = 0) => {
         mesh.position.copy(at); mesh.rotation.y = yaw; mesh.castShadow = !0; mesh.receiveShadow = !0; props.add(mesh);
       };
@@ -2242,25 +2283,29 @@ var Y = class {
         return v.clone().setY(v.y + 0.8);
       };
       if (this.mapId === `candy`) {
-        for (const [ratio, lateral] of [[0.20,-5.2],[0.24,5.1],[0.28,-3.4],[0.33,4.6],[0.39,-4.8],[0.74,4.8],[0.80,-4.6]]) {
+        for (const [ratio, lateral] of [[0.20,-5.2],[0.24,5.1],[0.28,-3.4],[0.33,4.6],[0.39,-4.8],[0.74,4.8],[0.80,-4.6], ...extra]) {
+          solid(ratio, lateral, 2.8, 2.8);
           const g = new F(new h(1.55, 3.4, 4.6), new P({ color: `#ff77b7`, roughness: 0.3, flatShading: !0 }));
           add(g, at(ratio, lateral));
           const cap = new F(new m(1.0, 1), new P({ color: `#ffe36d`, roughness: 0.2 })); cap.scale.set(1.2, 0.28, 1.2); add(cap, at(ratio, lateral).setY(at(ratio,lateral).y + 1.35));
         }
       } else if (this.mapId === `christmas`) {
-        for (const [ratio, lateral] of [[0.40,-5.4],[0.45,4.8],[0.50,-4.4],[0.56,4.6],[0.62,-4.2],[0.79,4.4],[0.84,-4.2]]) {
+        for (const [ratio, lateral] of [[0.40,-5.4],[0.45,4.8],[0.50,-4.4],[0.56,4.6],[0.62,-4.2],[0.79,4.4],[0.84,-4.2], ...extra]) {
+          solid(ratio, lateral, 3.1, 3.1);
           const g = new F(new h(1.75, 3.8, 4.8), new P({ color: `#ffffff`, roughness: 0.95, flatShading: !0 }));
           add(g, at(ratio, lateral));
           const band = new F(new _(1.25, 0.09, 8, 18), new P({ color: `#8edbff` })); band.rotation.x = Math.PI / 2; add(band, at(ratio,lateral).setY(at(ratio,lateral).y + 0.35));
         }
       } else if (this.mapId === `autumn`) {
-        for (const [ratio, lateral] of [[0.18,-5.2],[0.24,4.6],[0.30,-5.0],[0.36,4.8],[0.65,-4.8],[0.71,4.8],[0.77,-4.6]]) {
+        for (const [ratio, lateral] of [[0.18,-5.2],[0.24,4.6],[0.30,-5.0],[0.36,4.8],[0.65,-4.8],[0.71,4.8],[0.77,-4.6], ...extra]) {
+          solid(ratio, lateral, 5, 1.3);
           const log = new F(new r(0.72, 0.72, 5.2, 10), new P({ color: `#9b5b35`, roughness: 0.88, flatShading: !0 }));
           log.rotation.z = Math.PI / 2; add(log, at(ratio,lateral), this.main.yawAt(this.main.length*ratio));
           const leaf = new F(new m(1.0, 1), new P({ color: `#f3a33d`, transparent: !0, opacity: 0.9 })); leaf.scale.set(2.6, 0.18, 1.5); add(leaf, at(ratio,lateral).setY(at(ratio,lateral).y + 0.35));
         }
       } else if (this.mapId === `cloud`) {
-        for (const [ratio, lateral] of [[0.16,-4.8],[0.22,4.8],[0.28,-4.6],[0.70,4.6],[0.76,-4.6],[0.82,4.5]]) {
+        for (const [ratio, lateral] of [[0.16,-4.8],[0.22,4.8],[0.28,-4.6],[0.70,4.6],[0.76,-4.6],[0.82,4.5], ...extra]) {
+          solid(ratio, lateral, 3.6, 2.2);
           const ring = new F(new _(2.35, 0.32, 10, 28), new P({ color: `#ff8ecb`, emissive: `#ffc8ef`, emissiveIntensity: 0.35 }));
           ring.rotation.x = Math.PI / 2; add(ring, at(ratio,lateral).setY(at(ratio,lateral).y + 2.3));
           const cloud = new F(new m(1.0, 1), new P({ color: `#ffffff`, transparent: !0, opacity: 0.9 })); cloud.scale.set(3.1, 0.42, 1.7); add(cloud, at(ratio,lateral));
@@ -4759,7 +4804,7 @@ var bt = [0.92, 0.84, 0.76, 0.68, 0.6],
           this.phase === `countdown` &&
           this.stepCountdown(),
         t && (this.raceTime += e));
-      let n = this.items.obstacles();
+      let n = this.items.obstacles().concat(this.track.solids || []);
       for (let r of this.racers)
         if (![...this.remoteById.values()].includes(r)) {
           r.abilityCooldown = Math.max(0, r.abilityCooldown - e);
@@ -5000,6 +5045,13 @@ var bt = [0.92, 0.84, 0.76, 0.68, 0.6],
                 Math.abs(t.tracker.loc.lateral - n.lateral) < 4,
             ) || r < t * 0.08;
           break;
+        case `star`:
+          i = !0;
+          break;
+        case `lightning`:
+          i = this.ordered.indexOf(e) > 0;
+          break;
+        case `magnet`:
         case `bee`: {
           let t = this.ordered.indexOf(e),
             n = t > 0 ? this.ordered[t - 1] : null;

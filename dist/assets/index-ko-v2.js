@@ -3096,6 +3096,12 @@ var Ot = class {
     "item.pepper": `Pepper Blast`,
     "item.taffy": `Taffy Trap`,
     "item.bee": `Homing Bee`,
+    "item.star": `Rainbow Star`,
+    "item.star.desc": `Invincible and super fast for a while.`,
+    "item.lightning": `Storm Cloud`,
+    "item.lightning.desc": `Spins out every racer ahead of you.`,
+    "item.magnet": `Magnet Jelly`,
+    "item.magnet.desc": `Slows the racer ahead and pulls you forward.`,
     "item.shield.desc": `Blocks one hit and bumps rivals away.`,
     "item.pepper.desc": `A fiery burst of speed.`,
     "item.taffy.desc": `Drops a sticky blob behind you.`,
@@ -3251,6 +3257,12 @@ var Ot = class {
     "item.pepper": `후추 부스터`,
     "item.taffy": `끈적이 사탕 함정`,
     "item.bee": `추적 벌`,
+    "item.star": `무지개 별`,
+    "item.star.desc": `잠깐 무적이 되고 아주 빨라져요.`,
+    "item.lightning": `번개 구름`,
+    "item.lightning.desc": `앞서가는 모든 레이서를 빙글 돌려요.`,
+    "item.magnet": `자석 젤리`,
+    "item.magnet.desc": `앞 레이서를 느리게 하고 나는 앞으로 당겨져요.`,
     "item.shield.desc": `공격을 한 번 막고 상대를 튕겨내요.`,
     "item.pepper.desc": `매콤한 부스터로 잠시 가속해요.`,
     "item.taffy.desc": `뒤에 끈적한 사탕 웅덩이를 남겨요.`,
@@ -3957,7 +3969,7 @@ var U = {
     },
   };
 structuredClone(W);
-var $t = [`shield`, `pepper`, `taffy`, `bee`];
+var $t = [`shield`, `pepper`, `taffy`, `bee`, `star`, `lightning`, `magnet`];
 function en(e) {
   let t = (e) => (e - 3) / 2;
   return {
@@ -4023,6 +4035,9 @@ function on(e, t) {
     taffy: 0.42 - 0.3 * n,
     pepper: 0.1 + 0.32 * n,
     bee: e === 0 ? 0 : 0.14 + 0.26 * n,
+    star: 0.04 + 0.12 * n,
+    lightning: e === 0 ? 0 : 0.02 + 0.1 * n,
+    magnet: e === 0 ? 0 : 0.1 + 0.1 * n,
   };
 }
 function sn(e, t, n) {
@@ -4053,6 +4068,9 @@ function un(e) {
 }
 var K = `#2b1633`,
   dn = {
+    star: `<svg viewBox=\"0 0 64 64\" aria-hidden=\"true\"><path d=\"M32 6l8 17 18 2-13 13 4 19-17-10-17 10 4-19L6 25l18-2z\" fill=\"#ffe066\" stroke=\"#2b1633\" stroke-width=\"4\"/></svg>`,
+    lightning: `<svg viewBox=\"0 0 64 64\" aria-hidden=\"true\"><path d=\"M36 5L13 36h15l-4 23 27-34H35z\" fill=\"#8fd8ff\" stroke=\"#2b1633\" stroke-width=\"4\"/></svg>`,
+    magnet: `<svg viewBox=\"0 0 64 64\" aria-hidden=\"true\"><path d=\"M12 10h13v24a7 7 0 0014 0V10h13v24a20 20 0 01-40 0z\" fill=\"#ff5f8f\" stroke=\"#2b1633\" stroke-width=\"4\"/></svg>`,
     shield: `<svg viewBox="0 0 64 64" aria-hidden="true"><defs><radialGradient id="gb" cx="40%" cy="35%" r="70%"><stop offset="0" stop-color="#e9fdff"/><stop offset=".55" stop-color="#8fe8ff"/><stop offset="1" stop-color="#d59cff"/></radialGradient></defs><circle cx="32" cy="33" r="25" fill="url(#gb)" stroke="${K}" stroke-width="4"/><path d="M18 27a15 15 0 0 1 12-11" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round"/><circle cx="45" cy="45" r="3.5" fill="#fff" opacity=".9"/><circle cx="24" cy="44" r="2" fill="#fff" opacity=".7"/></svg>`,
     pepper: `<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M10 40c4-3 8-3 10-1M8 48c5-1 9 0 11 2M14 31c3 0 6 2 7 4" fill="none" stroke="#ffb13b" stroke-width="4" stroke-linecap="round"/><path d="M22 44c4 10 22 12 30 1 6-8 5-22-1-28-5 7-10 11-17 13-7 2-14 5-12 14z" fill="#ff4b3a" stroke="${K}" stroke-width="4" stroke-linejoin="round"/><path d="M30 33c5-1 10-4 14-9" fill="none" stroke="#ff9a8a" stroke-width="4" stroke-linecap="round"/><path d="M50 17c1-5 4-8 8-9" fill="none" stroke="${K}" stroke-width="7" stroke-linecap="round"/><path d="M50 17c1-5 4-8 8-9" fill="none" stroke="#58d36b" stroke-width="3.5" stroke-linecap="round"/><path d="M44 19c3-3 8-4 12 0" fill="#58d36b" stroke="${K}" stroke-width="3.5" stroke-linejoin="round"/></svg>`,
     taffy: `<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M9 44c-2-9 6-14 11-14 1-9 11-15 19-11 7-5 17 1 16 10 6 3 5 12-1 15l-1 7c0 4-5 4-5 0v-4H20c-6 0-10-1-11-3z" fill="#7ef0c0" stroke="${K}" stroke-width="4" stroke-linejoin="round"/><path d="M20 38c4-7 12-6 14-1 2-6 11-8 14 0" fill="none" stroke="#ff8fc0" stroke-width="5" stroke-linecap="round"/><ellipse cx="25" cy="28" rx="4" ry="2.5" fill="#fff" opacity=".85"/></svg>`,
@@ -4830,6 +4848,7 @@ var J = {
       <div class="panel res-main place-${Math.min(4, e.place)}">
         <div class="res-badge"><b>${e.place}</b><span>${Z(this.i18n.locale === `en` ? un(e.place) : ``)}</span></div>
         <h2 class="res-head">${Z(t)}</h2>
+        <div class="podium">${[2, 1, 3].map((k) => { const w = e.rows.find((x) => x.place === k); return w ? `<div class="pd pd${k}${w.me ? ` me` : ``}">${k === 1 ? `<i>👑</i>` : ``}${this.avatar(w.character)}<small>${Z(w.me ? this.save.data.playerName : this.t(`char.${w.character}.name`))}</small><div class="pd-block">${k}</div></div>` : ``; }).join(``)}</div>
         <div class="res-stats"><div><span>${Z(this.t(`results.time`))}</span><b class="mono">${G(e.time)}</b></div><div><span>${Z(this.t(`results.bestLap`))}</span><b class="mono">${e.bestLap ? G(e.bestLap) : `—`}</b></div></div>
         ${this.lastReward ? `<div class="res-coins"><div class="res-coins-top">${Y.coin}<strong>+${this.lastReward.totalCoins} ${Z(this.t(`results.coinsEarned`))}</strong></div><div class="res-coins-break"><span>${Z(this.t(`results.placeCoins`))} +${this.lastReward.placeCoins}</span><span>${Z(this.t(`results.trackCoins`))} +${this.lastReward.bonusCoins}</span><span>${Z(this.t(`results.totalCoins`))} ${this.lastReward.balance.toLocaleString()}</span></div></div>` : ``}
         <div class="res-save" data-save>
