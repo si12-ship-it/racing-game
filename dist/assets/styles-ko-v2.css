@@ -513,8 +513,8 @@ html[lang="en"] .logo-sub {
   margin: 14px 0 0;
 }
 .select-info {
-  right: calc(3.5vw + var(--safe-r));
-  width: min(340px, 30vw);
+  right: calc(1.5vw + var(--safe-r));
+  width: min(300px, 26vw);
   padding: 18px 22px 20px;
   position: absolute;
   top: 5vh;
@@ -2245,3 +2245,69 @@ body[data-screen="shop"] #game { filter:saturate(1.08) brightness(1.05); }
 .style-item { min-height: 76px; }
 .style-item .shop-swatch { width: 34px; height: 34px; border-radius: 50%; border: 3px solid var(--ink); background: var(--sw); box-shadow: 0 3px 0 var(--ink); }
 @media (max-width: 800px) { .style-section h3 { font-size: 17px; } .style-item { min-height: 68px; } }
+
+/* Monggle polish: softer pastel controls and clearer Korean typography */
+:root {
+  --ink: #3f4b68;
+  --ink-2: #66728f;
+  --cream: #fffdf8;
+  --cream-2: #f8efff;
+  --pink: #f47fa9;
+  --pink-2: #ffb3c9;
+  --mint: #74cdb5;
+  --butter: #ffe49a;
+  --sky: #83cce8;
+  --lav: #a89bdc;
+  --gold: #f4c95d;
+  --hard: 0 4px 0 #b9c2d2;
+  --hard-lg: 0 7px 0 #b9c2d2;
+}
+.btn {
+  color: #46516c;
+  border: 3px solid #8490aa;
+  border-radius: 15px;
+  background: linear-gradient(180deg, #ffffff 0%, #fbf8ff 56%, #e9edfa 100%);
+  box-shadow: 0 4px 0 #b9c2d2, inset 0 2px 0 #ffffff, inset 0 -4px 0 #cbd5e5;
+  text-shadow: 0 1px 0 #ffffff;
+}
+.btn:hover,
+.btn:focus-visible,
+.btn:focus {
+  border-color: #6dbda9;
+  box-shadow: 0 6px 0 #aeb9cb, inset 0 2px 0 #ffffff, inset 0 -4px 0 #c4dcd8, 0 0 0 4px #bcebdc;
+  filter: saturate(1.05);
+}
+.btn:active {
+  box-shadow: 0 1px 0 #aeb9cb, inset 0 -2px 0 #b9c8df;
+  transform: translateY(3px);
+}
+.btn-primary {
+  color: #fffdfc;
+  border-color: #c7658c;
+  background: linear-gradient(180deg, #ffb0ca 0%, #f47fa9 56%, #d76691 100%);
+  box-shadow: 0 4px 0 #bd8ca5, inset 0 3px 0 #fff9, inset 0 -5px 0 #b4507c;
+  text-shadow: 0 2px 0 #9a5778;
+}
+.btn-primary:hover,
+.btn-primary:focus-visible,
+.btn-primary:focus {
+  border-color: #b75f85;
+  box-shadow: 0 6px 0 #b88ba2, inset 0 3px 0 #fff9, inset 0 -5px 0 #ae4b77, 0 0 0 4px #ffe49a;
+}
+.btn-gold {
+  color: #5c5361;
+  border-color: #d4aa55;
+  background: linear-gradient(180deg, #fff4c8 0%, #f8db86 58%, #eec15b 100%);
+  box-shadow: 0 4px 0 #c9b486, inset 0 3px 0 #fff, inset 0 -5px 0 #d2a745;
+  text-shadow: 0 1px 0 #fff8d9;
+}
+.btn-gold:hover,
+.btn-gold:focus-visible,
+.btn-gold:focus { box-shadow: 0 6px 0 #c1ad82, inset 0 3px 0 #fff, inset 0 -5px 0 #cb9e3c, 0 0 0 4px #bcebdc; }
+.panel-title { color: #56627f; -webkit-text-stroke: 0; text-shadow: 0 2px 0 #ffffff; }
+.logo-kicker { background: #667393; color: #fff1b5; transform: none; box-shadow: 0 3px 0 #4d5873; }
+.logo-main { color: #fff0ae; -webkit-text-stroke: clamp(6px, .8vw, 11px) #59647f; text-shadow: 0 5px 0 #59647f, 0 9px 18px #65708f55; transform: none; }
+.logo-sub { color: #fffdf8; -webkit-text-stroke: 4px #59647f; text-shadow: 0 3px 0 #59647f; transform: none; }
+.tagline { color: #ffffff; text-shadow: 0 2px 0 #59647f, 0 0 10px #53617b66; }
+.card-title, .map-card h3, .shop-card h3, .style-section h3 { color: #53617d; text-shadow: 0 1px 0 #fff; }
+.muted, .hint, .map-card p, .shop-card p { color: #6a7691; }

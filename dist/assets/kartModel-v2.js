@@ -227,35 +227,37 @@ function addAccessoryToHead(headParts, glossParts, headGroup, charId, accessory)
 const STYLE_HAIR = { ink: "#171821", berry: "#ef75c7", sky: "#4d7ff2", mint: "#49b86d", sun: "#f4cf45" };
 const STYLE_OUTFIT = { coral: "#ff7b68", ocean: "#4f74ec", leaf: "#67c96b", lemon: "#f4d75b", lavender: "#a889e8" };
 function buildDriver(char, accessory = "none", style = {}) {
-  // Reference-matched human chibi roster: six rounded faces, graphic eyes, simple pastel outfits and hair silhouettes.
+  // Animal chibi roster: rounded fur, species silhouettes, tiny muzzles and expressive eyes.
   const driver = new Group();
-  const outfit = {
-    hamster: { hair: `#171821`, shirt: `#ff7b34`, trim: `#ffd84d`, skin: `#fff1dc`, shoe: `#ff9f3d`, style: `bob` },
-    hedgehog: { hair: `#345de8`, shirt: `#4f74ec`, trim: `#f7d84e`, skin: `#fff1dc`, shoe: `#516fe2`, style: `pigtail` },
-    sloth: { hair: `#41a459`, shirt: `#6cc96b`, trim: `#fff2d8`, skin: `#fff1dc`, shoe: `#4caa62`, style: `green` },
-    redpanda: { hair: `#ef75c7`, shirt: `#f49ad5`, trim: `#ffb8e4`, skin: `#fff1dc`, shoe: `#ec72bb`, style: `pink` },
-    bunny: { hair: `#e47731`, shirt: `#ef8734`, trim: `#3d8ce8`, skin: `#fff1dc`, shoe: `#e8792f`, style: `orange` },
-    frog: { hair: `#f2cf45`, shirt: `#f6d75b`, trim: `#ffeaa2`, skin: `#fff1dc`, shoe: `#e8bd34`, style: `blonde` },
-  }[char.id] || { hair: `#345de8`, shirt: `#66a8f2`, trim: `#fff`, skin: `#fff1dc`, shoe: `#4e8de2`, style: `bob` };
-  if (style.hairColor && STYLE_HAIR[style.hairColor]) outfit.hair = STYLE_HAIR[style.hairColor];
-  if (style.outfitColor && STYLE_OUTFIT[style.outfitColor]) { outfit.shirt = STYLE_OUTFIT[style.outfitColor]; outfit.shoe = STYLE_OUTFIT[style.outfitColor]; }
+  const cid = char?.id || "hamster";
+  const cfg = ({
+    hamster: { fur: "#d58b57", muzzle: "#ffe0b1", belly: "#fff0cf", shirt: "#ff8a55", shoe: "#e86d4d", accent: "#8d553f" },
+    hedgehog: { fur: "#9b765d", muzzle: "#f2d1b2", belly: "#fff0d7", shirt: "#6488ef", shoe: "#4d67c9", accent: "#4f72db" },
+    sloth: { fur: "#8f6b59", muzzle: "#dcb99b", belly: "#f4e2c7", shirt: "#6fc978", shoe: "#4cae68", accent: "#5a9a55" },
+    redpanda: { fur: "#d66d55", muzzle: "#fff0d6", belly: "#ffe6d2", shirt: "#f19bd2", shoe: "#dc6fb4", accent: "#ef75c7" },
+    bunny: { fur: "#f2eee7", muzzle: "#fffdf6", belly: "#fffaf0", shirt: "#ef923c", shoe: "#df742f", accent: "#e47731" },
+    frog: { fur: "#71c96b", muzzle: "#b8ed9b", belly: "#e4f7a9", shirt: "#f1d65b", shoe: "#d7ad38", accent: "#f2cf45" },
+  })[cid] || { fur: "#9cb9d6", muzzle: "#eff7ff", belly: "#ffffff", shirt: "#6ca9e8", shoe: "#4e82c4", accent: "#4d7ff2" };
+  if (style.hairColor && STYLE_HAIR[style.hairColor]) cfg.accent = STYLE_HAIR[style.hairColor];
+  if (style.outfitColor && STYLE_OUTFIT[style.outfitColor]) { cfg.shirt = STYLE_OUTFIT[style.outfitColor]; cfg.shoe = STYLE_OUTFIT[style.outfitColor]; }
+
   const torso = new Parts(), torsoGloss = new Parts();
-  torso.add(SPH(0.42, 2), outfit.shirt, [0, 0.88, -0.24], [0, 0, 0], [0.92, 1.05, 0.72]);
-  torso.add(SPH(0.29, 2), outfit.skin, [0, 0.94, 0.05], [0, 0, 0], [0.84, 0.82, 0.32]);
-  torso.add(TOR(0.27, 0.08, 8, 18), outfit.trim, [0, 1.18, -0.28], [Math.PI / 2, 0, 0]);
-  torso.limb([0.3, 1.04, -0.2], [0.48, 0.72, 0.12], 0.105, outfit.shirt);
-  torso.limb([-0.3, 1.04, -0.2], [-0.48, 0.72, 0.12], 0.105, outfit.shirt);
-  torso.add(SPH(0.13, 2), outfit.skin, [0.49, 0.7, 0.13], [0, 0, 0], [1.15, 0.8, 0.45]);
-  torso.add(SPH(0.13, 2), outfit.skin, [-0.49, 0.7, 0.13], [0, 0, 0], [1.15, 0.8, 0.45]);
-  torso.limb([0.16, 0.62, -0.02], [0.14, 0.28, 0.02], 0.14, outfit.shirt);
-  torso.limb([-0.16, 0.62, -0.02], [-0.14, 0.28, 0.02], 0.14, outfit.shirt);
-  torso.add(BOX(0.3, 0.1, 0.22), outfit.shoe, [0.14, 0.11, 0.08]);
-  torso.add(BOX(0.3, 0.1, 0.22), outfit.shoe, [-0.14, 0.11, 0.08]);
-  torsoGloss.add(SPH(0.055, 1), outfit.trim, [0, 0.91, 0.31]);
-  torsoGloss.add(SPH(0.045, 1), outfit.trim, [0, 0.75, 0.31]);
-  if (accessory === `wings`) {
+  torso.add(SPH(0.44, 2), cfg.shirt, [0, 0.88, -0.24], [0, 0, 0], [0.96, 1.06, 0.76]);
+  torso.add(SPH(0.31, 2), cfg.belly, [0, 0.92, 0.05], [0, 0, 0], [0.86, 0.82, 0.34]);
+  torso.add(TOR(0.27, 0.08, 8, 18), cfg.accent, [0, 1.18, -0.28], [Math.PI / 2, 0, 0]);
+  torso.limb([0.3, 1.04, -0.2], [0.48, 0.72, 0.12], 0.11, cfg.fur);
+  torso.limb([-0.3, 1.04, -0.2], [-0.48, 0.72, 0.12], 0.11, cfg.fur);
+  torso.add(SPH(0.14, 2), cfg.fur, [0.49, 0.7, 0.13], [0, 0, 0], [1.15, 0.8, 0.45]);
+  torso.add(SPH(0.14, 2), cfg.fur, [-0.49, 0.7, 0.13], [0, 0, 0], [1.15, 0.8, 0.45]);
+  torso.limb([0.16, 0.62, -0.02], [0.14, 0.28, 0.02], 0.15, cfg.fur);
+  torso.limb([-0.16, 0.62, -0.02], [-0.14, 0.28, 0.02], 0.15, cfg.fur);
+  torso.add(BOX(0.3, 0.1, 0.22), cfg.shoe, [0.14, 0.11, 0.08]);
+  torso.add(BOX(0.3, 0.1, 0.22), cfg.shoe, [-0.14, 0.11, 0.08]);
+  torsoGloss.add(SPH(0.055, 1), cfg.accent, [0, 0.91, 0.31]);
+  torsoGloss.add(SPH(0.045, 1), cfg.accent, [0, 0.75, 0.31]);
+  if (accessory === "wings") {
     for (const side of [-1, 1]) for (let f = 0; f < 3; f += 1)
-      torso.add(SPH(0.17 - f * 0.02, 2), f === 1 ? `#eef8ff` : CREAM, [side * (0.42 + f * 0.15), 1.1 + f * 0.08, -0.64 - f * 0.03], [0.1, -side * 0.25, -side * (0.55 + f * 0.12)], [0.65, 1.65 - f * 0.15, 0.34]);
+      torso.add(SPH(0.17 - f * 0.02, 2), f === 1 ? "#eef8ff" : CREAM, [side * (0.42 + f * 0.15), 1.1 + f * 0.08, -0.64 - f * 0.03], [0.1, -side * 0.25, -side * (0.55 + f * 0.12)], [0.65, 1.65 - f * 0.15, 0.34]);
   }
   driver.add(torso.mesh(PLUSH));
   driver.add(torsoGloss.mesh(GLOSS));
@@ -264,42 +266,40 @@ function buildDriver(char, accessory = "none", style = {}) {
   head.position.set(0, 1.57, -0.2);
   head.scale.setScalar(1.08);
   const face = new Parts(), gloss = new Parts();
-  face.add(SPH(0.52, 2), outfit.skin, [0, 0.02, 0], [0, 0, 0], [1.0, 1.02, 0.8]);
-  // Hair masses and the defining six reference hairstyles; no animal ears, muzzles or tails remain.
-  face.add(SPH(0.54, 2), outfit.hair, [0, 0.29, -0.02], [0, 0, 0], [1.02, 0.52, 0.82]);
-  if (outfit.style === `bob`) {
-    for (const x of [-0.4, 0.4]) face.add(SPH(0.24, 2), outfit.hair, [x, 0.02, -0.02], [0, 0, x * 0.12], [0.92, 1.42, 0.78]);
-    for (const x of [-0.28, 0, 0.28]) face.add(BOX(0.22, 0.24, 0.14), outfit.hair, [x, 0.29 + (x === 0 ? 0.04 : 0), 0.42]);
-  } else if (outfit.style === `pigtail`) {
-    for (const x of [-0.48, 0.48]) { face.add(SPH(0.22, 2), outfit.hair, [x, 0.18, 0], [0, 0, 0], [1, 1.4, 0.82]); face.add(SPH(0.18, 2), outfit.hair, [x * 1.1, -0.05, 0.02]); }
-    for (const x of [-0.28, 0, 0.28]) face.add(BOX(0.24, 0.25, 0.14), outfit.hair, [x, 0.29, 0.42]);
-  } else if (outfit.style === `green`) {
-    face.add(SPH(0.24, 2), outfit.hair, [0.28, 0.47, 0.02], [0, 0, -0.35], [0.8, 1.45, 0.72]);
-    for (const x of [-0.3, -0.08, 0.14, 0.34]) face.add(BOX(0.22, 0.24, 0.14), outfit.hair, [x, 0.31, 0.42]);
-  } else if (outfit.style === `pink`) {
-    for (const x of [-0.48, 0.48]) { face.add(SPH(0.27, 2), outfit.hair, [x, 0.37, 0], [0, 0, 0], [1.1, 0.9, 0.82]); face.add(SPH(0.2, 2), outfit.hair, [x, 0.08, 0.03]); }
-    for (const x of [-0.28, 0, 0.28]) face.add(BOX(0.24, 0.25, 0.14), outfit.hair, [x, 0.31, 0.42]);
-  } else if (outfit.style === `orange`) {
-    for (const x of [-0.43, 0.43]) { face.add(SPH(0.28, 2), outfit.hair, [x, 0.4, 0], [0, 0, 0], [1.08, 0.95, 0.84]); face.add(SPH(0.16, 2), outfit.hair, [x * 1.12, 0.12, 0.02]); }
-    for (const x of [-0.28, 0, 0.28]) face.add(BOX(0.24, 0.25, 0.14), outfit.hair, [x, 0.31, 0.42]);
+  face.add(SPH(0.57, 2), cfg.fur, [0, 0.03, 0], [0, 0, 0], [1.02, 1.02, 0.86]);
+  // Species silhouettes: ears, eye bumps and hedgehog spines replace the former hair mass.
+  if (cid === "bunny") {
+    for (const x of [-0.2, 0.2]) face.add(SPH(0.17, 2), cfg.fur, [x, 0.63, 0.01], [0.08, 0, x * 0.18], [0.72, 1.9, 0.62]);
+  } else if (cid === "frog") {
+    for (const x of [-0.25, 0.25]) { face.add(SPH(0.2, 2), cfg.fur, [x, 0.48, 0.02], [0, 0, 0], [1, 0.9, 0.84]); gloss.add(SPH(0.052, 2), INK, [x, 0.53, 0.2], [0, 0, 0], [0.8, 1.0, 0.5]); }
   } else {
-    for (const x of [-0.35, 0.35]) face.add(SPH(0.24, 2), outfit.hair, [x, 0.23, 0], [0, 0, 0], [1.05, 1.25, 0.8]);
-    face.add(BOX(0.22, 0.4, 0.16), outfit.hair, [0.38, 0.08, 0.42]);
-    for (const x of [-0.28, 0, 0.28]) face.add(BOX(0.24, 0.25, 0.14), outfit.hair, [x, 0.32, 0.42]);
+    for (const x of [-0.3, 0.3]) {
+      const ear = cid === "hedgehog" ? 0.16 : 0.2;
+      face.add(SPH(ear, 2), cfg.fur, [x, 0.42, 0.01], [0, 0, x * 0.15], [1, 0.9, 0.62]);
+      face.add(SPH(ear * 0.52, 2), cid === "redpanda" ? "#f6b0a2" : cfg.muzzle, [x, 0.42, 0.13], [0, 0, 0], [1, 0.9, 0.32]);
+    }
   }
-  // The reference's simple graphic face: two large dark oval eyes, tiny mouth and soft cheeks.
-  for (const x of [-0.18, 0.18]) {
-    gloss.add(SPH(0.075, 2), INK, [x, 0.02, 0.49], [0, 0, 0], [0.82, 1.22, 0.38]);
-    gloss.add(SPH(0.026, 1), CREAM, [x + 0.018, 0.055, 0.525]);
+  if (cid === "hedgehog") for (const [x, y, z, rot] of [[-0.38, 0.28, -0.3, -0.55], [-0.18, 0.44, -0.34, -0.28], [0.05, 0.5, -0.34, 0], [0.28, 0.4, -0.3, 0.28], [0.42, 0.24, -0.24, 0.52]]) face.add(CONE(0.13, 0.36, 7), cfg.accent, [x, y, z], [0, rot, 0]);
+  if (cid === "redpanda") for (const x of [-0.32, 0.32]) face.add(BOX(0.1, 0.34, 0.08), "#fff0d6", [x, 0.18, 0.46], [0, 0, x * 0.35]);
+  face.add(SPH(0.31, 2), cfg.muzzle, [0, -0.1, 0.43], [0, 0, 0], [1.15, 0.72, 0.42]);
+  for (const x of [-0.19, 0.19]) {
+    gloss.add(SPH(0.085, 2), INK, [x, 0.08, 0.49], [0, 0, 0], [0.88, 1.2, 0.42]);
+    gloss.add(SPH(0.027, 1), CREAM, [x + 0.02, 0.115, 0.53]);
   }
-  gloss.add(SPH(0.034, 1), INK, [0, -0.16, 0.5], [0, 0, 0], [1.4, 0.45, 0.3]);
-  face.add(SPH(0.08, 2), `#ff9eae`, [-0.32, -0.11, 0.46], [0, 0, 0], [1.1, 0.55, 0.25]);
-  face.add(SPH(0.08, 2), `#ff9eae`, [0.32, -0.11, 0.46], [0, 0, 0], [1.1, 0.55, 0.25]);
-  const { spinner, haloMesh } = addAccessoryToHead(face, gloss, head, char.id, accessory);
+  gloss.add(SPH(cid === "frog" ? 0.045 : 0.052, 1), cid === "frog" ? "#3c6e3b" : "#5d3340", [0, -0.1, 0.58], [0, 0, 0], [1.25, 0.72, 0.5]);
+  if (cid === "frog") gloss.add(BOX(0.18, 0.025, 0.04), "#3c6e3b", [0, -0.2, 0.58]);
+  else gloss.add(SPH(0.026, 1), INK, [0, -0.2, 0.59], [0, 0, 0], [1.5, 0.35, 0.3]);
+  face.add(SPH(0.075, 2), "#ff9eae", [-0.33, -0.08, 0.46], [0, 0, 0], [1.1, 0.55, 0.25]);
+  face.add(SPH(0.075, 2), "#ff9eae", [0.33, -0.08, 0.46], [0, 0, 0], [1.1, 0.55, 0.25]);
+  const { spinner, haloMesh } = addAccessoryToHead(face, gloss, head, cid, accessory);
   head.add(face.mesh(PLUSH));
   head.add(gloss.mesh(GLOSS));
   driver.add(head);
-  return { driver, head, tail: null, spinner, haloMesh };
+  const tailParts = new Parts();
+  const tailScale = cid === "redpanda" ? [0.28, 0.34, 0.5] : cid === "bunny" ? [0.23, 0.23, 0.23] : [0.3, 0.3, 0.38];
+  tailParts.add(SPH(tailScale[0], 2), cid === "frog" ? cfg.fur : cfg.accent, [0, 1.0, 0.66], [0, 0, 0], tailScale);
+  driver.add(tailParts.mesh(PLUSH));
+  return { driver, head, tail: driver.children.at(-1), spinner, haloMesh };
 }
 
 function buildChassisParts(char, kartId) {

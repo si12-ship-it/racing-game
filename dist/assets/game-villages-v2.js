@@ -2002,68 +2002,74 @@ var Y = class {
   ],
   COURSE_DEFS = {
     candy: {
+      // 교차 없는 둥근 사탕 광장 루프와 안쪽 지름길
       pts: [
-        [-40, 0, 0], [30, 0, 0], [75, -10, 0], [98, -45, 0.5], [95, -90, 1],
-        [70, -118, 1], [35, -120, 1], [12, -100, 1.5], [10, -70, 2], [-10, -48, 2.5],
-        [-40, -45, 3], [-62, -65, 5], [-72, -100, 7.5], [-80, -140, 4], [-100, -165, 1.5],
-        [-135, -165, 1], [-155, -135, 1], [-150, -90, 0.5], [-128, -45, 0], [-100, -8, 0],
+        [-42, 4, 0], [30, 4, 0], [88, -24, 0.4], [102, -80, 0.8], [78, -130, 1.4],
+        [25, -156, 1.8], [-35, -154, 1.6], [-92, -178, 2.2], [-145, -148, 2.8],
+        [-158, -92, 3.4], [-138, -42, 2.4], [-88, -10, 0.8],
       ],
-      short: { from: [84, -22], via: [[74, -50, 0.4], [69, -82, 0.8]], to: [55, -110] },
-      rampPt: [-72, -100],
-      padPts: [[10, -78, -3], [-150, -96, 3.5]],
-      itemPts: [[12, 0], [-30, -44], [-152, -118]],
-      archOffset: -10,
-      ponds: [{ x: -112, z: -108, r: 21 }, { x: 47, z: -64, r: 10 }, { x: 60, z: 40, r: 24 }],
-      overviewCam: { pos: [-16, 48, 52], look: [-52, 5, -95] },
+      short: { from: [84, -28], via: [[72, -62, 0.8], [58, -98, 1.2]], to: [42, -126] },
+      rampPt: [-35, -154],
+      padPts: [[52, -34, -3], [-96, -146, 3.5], [0, -156, 0]],
+      itemPts: [[12, 4], [-42, -154], [-118, -148]],
+      archOffset: -12,
+      ponds: [{ x: -118, z: -116, r: 18 }, { x: 58, z: -76, r: 12 }, { x: 26, z: 24, r: 22 }],
+      overviewCam: { pos: [-10, 50, 56], look: [-42, 5, -96] },
     },
     christmas: {
+      // 교차 없는 큰 겨울 루프: 트리 광장을 감싸고 뒤쪽 눈 언덕으로 이동
       pts: [
-        [-50, 0, 0], [22, 0, 0], [72, -8, 0.4], [116, -24, 0.8], [124, -64, 1.2],
-        [96, -94, 1.6], [52, -86, 2.2], [20, -64, 4.0], [-14, -84, 7.5], [-52, -116, 12.2],
-        [-94, -142, 13.0], [-138, -132, 9.4], [-158, -94, 5.2], [-148, -46, 2.0], [-116, -12, 0.5],
+        [-54, 2, 0], [28, 2, 0], [100, -24, 1], [128, -72, 4], [106, -118, 7],
+        [55, -140, 10], [0, -158, 14], [-68, -174, 18], [-126, -150, 13],
+        [-158, -104, 7], [-154, -50, 3], [-118, -12, 0],
       ],
-      short: { from: [-54, -118], via: [[-92, -104, 10.2], [-124, -96, 7.6]], to: [-152, -84] },
-      rampPt: [-108, -140],
-      padPts: [[118, -44, -3], [-32, -100, 0], [-150, -56, 3]],
-      itemPts: [[10, 0], [74, -92], [-72, -132]],
-      archOffset: -16,
-      treeCenter: { x: 80, z: -50 },
+      short: { from: [106, -28], via: [[108, -62, 4], [92, -98, 7]], to: [66, -126] },
+      rampPt: [-68, -174],
+      padPts: [[116, -58, -3], [22, -150, 0], [-146, -78, 3]],
+      itemPts: [[12, 2], [76, -130], [-82, -166]],
+      archOffset: -18,
+      treeCenter: { x: 74, z: -62 },
       snowHills: [
-        { x: -72, z: -162, r: 46, h: 25 },
-        { x: -16, z: -138, r: 36, h: 18 },
-        { x: -126, z: -168, r: 40, h: 22 },
+        { x: -72, z: -190, r: 42, h: 27 },
+        { x: -18, z: -170, r: 32, h: 19 },
+        { x: -124, z: -176, r: 36, h: 22 },
       ],
-      ponds: [{ x: -56, z: -36, r: 22 }],
-      overviewCam: { pos: [24, 42, 48], look: [36, 11, -72] },
+      ponds: [{ x: -60, z: -36, r: 20 }],
+      overviewCam: { pos: [26, 48, 54], look: [24, 10, -94] },
     },
     autumn: {
+      // 교차 없는 외곽형 헤어핀: 긴 직선과 두 번의 큰 U턴
       pts: [
-        [-44, 0, 0], [28, 0, 0], [82, -14, 1.2], [112, -56, 3.5], [94, -104, 5.8],
-        [48, -118, 5.2], [18, -88, 4.2], [-14, -112, 6.8], [-54, -154, 10.8], [-106, -158, 9.6],
-        [-146, -124, 5.8], [-154, -72, 2.8], [-132, -26, 0.8], [-92, -4, 0],
+        [-50, 4, 0], [46, 4, 0], [104, -24, 2], [124, -78, 5], [96, -116, 8],
+        [30, -126, 9], [-42, -126, 7], [-104, -150, 5], [-144, -196, 4],
+        [-134, -244, 8], [-92, -278, 12], [-22, -286, 13], [52, -274, 11],
+        [112, -292, 8], [144, -338, 4], [122, -382, 1], [58, -404, 0],
+        [-18, -398, 0], [-92, -374, 1], [-140, -332, 3], [-158, -278, 5],
+        [-160, -220, 4], [-136, -168, 2], [-96, -122, 0], [-86, -64, 0],
       ],
-      short: { from: [98, -32], via: [[76, -62, 3.4], [62, -88, 4.6]], to: [46, -114] },
-      rampPt: [-116, -152],
-      padPts: [[106, -74, -2.5], [-34, -136, 0], [-146, -54, 3]],
-      itemPts: [[14, 0], [32, -104], [-148, -98]],
-      archOffset: -12,
-      ponds: [{ x: -78, z: -74, r: 28 }, { x: 64, z: 36, r: 18 }],
-      overviewCam: { pos: [-12, 50, 44], look: [-42, 6, -102] },
+      short: { from: [104, -38], via: [[102, -72, 4], [82, -104, 7]], to: [42, -122] },
+      rampPt: [52, -274],
+      padPts: [[112, -72, -2.5], [-40, -132, 0], [-148, -214, 3]],
+      itemPts: [[14, 4], [30, -124], [-134, -300]],
+      archOffset: -14,
+      ponds: [{ x: -82, z: -92, r: 24 }, { x: 72, z: -350, r: 16 }],
+      overviewCam: { pos: [-16, 56, 58], look: [-30, 8, -194] },
     },
     cloud: {
+      // 교차 없는 고저차 롤러코스터 루프: 파도처럼 오르내리는 하늘길
       pts: [
-        [-46, 0, 2.5], [26, 0, 2.5], [78, -12, 7.2], [110, -52, 11.8], [94, -102, 7.6],
-        [46, -122, 4.2], [-4, -96, 8.6], [-48, -124, 13.2], [-102, -142, 10.4], [-148, -112, 5.4],
-        [-154, -60, 7.2], [-126, -18, 4.4], [-90, -2, 2.8],
+        [-52, 2, 5], [22, 2, 8], [78, -24, 16], [108, -70, 24], [94, -118, 20],
+        [50, -148, 14], [0, -142, 20], [-48, -126, 28], [-104, -142, 34],
+        [-148, -112, 30], [-162, -64, 22], [-142, -20, 14], [-96, 4, 7],
       ],
-      short: { from: [90, -24], via: [[74, -58, 8.5], [62, -88, 6.4]], to: [48, -118] },
-      rampPt: [-54, -126],
-      padPts: [[96, -34, 0], [18, -112, -2.5], [-152, -74, 2.5]],
-      itemPts: [[12, 0], [72, -114], [-134, -122]],
-      archOffset: -14,
-      arch2Pt: [108, -50],
+      short: { from: [90, -34], via: [[94, -70, 22], [76, -108, 17]], to: [50, -136] },
+      rampPt: [78, -24],
+      padPts: [[96, -48, 0], [2, -142, -2.5], [-150, -82, 2.5]],
+      itemPts: [[12, 2], [54, -144], [-138, -110]],
+      archOffset: -16,
+      arch2Pt: [-48, -126],
       ponds: [],
-      overviewCam: { pos: [-8, 52, 54], look: [-18, 12, -86] },
+      overviewCam: { pos: [-14, 68, 64], look: [-20, 18, -74] },
     },
   },
   Q = COURSE_DEFS.candy.short,
@@ -2163,6 +2169,18 @@ var Y = class {
         }));
       for (let [px, pz, plat] of def.padPts)
         this.pads.push({ path: `main`, s: o(px, pz), lateral: plat, length: 5, width: 4.8 });
+      // Each village has extra jump beats in different sections, making the route technical without crossing it.
+      const extraRampPoints = {
+        candy: [[88, -80], [-145, -92]],
+        christmas: [[106, -118], [-126, -150]],
+        autumn: [[124, -78], [-140, -332]],
+        cloud: [[108, -70], [-148, -112]],
+      }[this.mapId] || [];
+      for (const [rx, rz] of extraRampPoints) {
+        const rs = o(rx, rz);
+        this.ramps.push({ s: rs + 2, length: 7, width: 6.6, lip: 1.05 });
+        this.pads.push({ path: `main`, s: rs - 1, lateral: 0, length: 4.5, width: 5.6 });
+      }
       this.pads.push({
         path: `short`,
         s: this.short.length * 0.25,
@@ -2224,25 +2242,25 @@ var Y = class {
         return v.clone().setY(v.y + 0.8);
       };
       if (this.mapId === `candy`) {
-        for (const [ratio, lateral] of [[0.27,-5.2],[0.29,5.1],[0.32,-3.4]]) {
+        for (const [ratio, lateral] of [[0.22,-5.2],[0.25,5.1],[0.29,-3.4],[0.34,4.6],[0.78,-4.8]]) {
           const g = new F(new h(1.55, 12, 8), new P({ color: `#ff77b7`, roughness: 0.3, flatShading: !0 }));
           add(g, at(ratio, lateral));
           const cap = new F(new m(1.0, 1), new P({ color: `#ffe36d`, roughness: 0.2 })); cap.scale.set(1.2, 0.28, 1.2); add(cap, at(ratio, lateral).setY(at(ratio,lateral).y + 1.35));
         }
       } else if (this.mapId === `christmas`) {
-        for (const [ratio, lateral] of [[0.46,-5.4],[0.49,4.8],[0.53,-4.4]]) {
+        for (const [ratio, lateral] of [[0.42,-5.4],[0.46,4.8],[0.51,-4.4],[0.58,4.6],[0.82,-4.2]]) {
           const g = new F(new h(1.75, 12, 8), new P({ color: `#ffffff`, roughness: 0.95, flatShading: !0 }));
           add(g, at(ratio, lateral));
           const band = new F(new _(1.25, 0.09, 8, 18), new P({ color: `#8edbff` })); band.rotation.x = Math.PI / 2; add(band, at(ratio,lateral).setY(at(ratio,lateral).y + 0.35));
         }
       } else if (this.mapId === `autumn`) {
-        for (const [ratio, lateral] of [[0.66,-5.2],[0.69,4.6]]) {
+        for (const [ratio, lateral] of [[0.28,-5.2],[0.33,4.6],[0.68,-5.0],[0.73,4.8]]) {
           const log = new F(new r(0.72, 0.72, 5.2, 10), new P({ color: `#9b5b35`, roughness: 0.88, flatShading: !0 }));
           log.rotation.z = Math.PI / 2; add(log, at(ratio,lateral), this.main.yawAt(this.main.length*ratio));
           const leaf = new F(new m(1.0, 1), new P({ color: `#f3a33d`, transparent: !0, opacity: 0.9 })); leaf.scale.set(2.6, 0.18, 1.5); add(leaf, at(ratio,lateral).setY(at(ratio,lateral).y + 0.35));
         }
       } else if (this.mapId === `cloud`) {
-        for (const [ratio, lateral] of [[0.19,-4.8],[0.22,4.8]]) {
+        for (const [ratio, lateral] of [[0.18,-4.8],[0.23,4.8],[0.72,-4.6],[0.78,4.6]]) {
           const ring = new F(new _(2.35, 0.32, 10, 28), new P({ color: `#ff8ecb`, emissive: `#ffc8ef`, emissiveIntensity: 0.35 }));
           ring.rotation.x = Math.PI / 2; add(ring, at(ratio,lateral).setY(at(ratio,lateral).y + 2.3));
           const cloud = new F(new m(1.0, 1), new P({ color: `#ffffff`, transparent: !0, opacity: 0.9 })); cloud.scale.set(3.1, 0.42, 1.7); add(cloud, at(ratio,lateral));
@@ -4311,7 +4329,7 @@ class CoinManager {
     this.coins = [];
   }
 }
-var bt = [0.92, 0.84, 0.76, 0.68, 0.6],
+var bt = [0.99, 0.96, 0.93, 0.9, 0.87],
   xt = class {
     renderer;
     input;
