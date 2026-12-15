@@ -1,0 +1,8 @@
+services:
+  - type: web
+    runtime: node
+    name: monggle-rally
+    plan: free
+    buildCommand: npm ci
+    startCommand: npm start
+    healthCheckPath: /health
