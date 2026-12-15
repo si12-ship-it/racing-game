@@ -537,3 +537,9 @@
 .pd2{animation-delay:.3s}.pd2 .pd-block{height:56px;background:#dfe6f2}
 .pd3 .pd-block{height:42px;background:#f0b27a}
 @keyframes pdUp{from{opacity:0;transform:translateY(30px)}}
+.results{align-content:safe center;overflow:auto}
+.podium{grid-column:1/-1;justify-self:center;width:min(92vw,900px);gap:12px;margin:0}
+.pd{width:32%;max-width:none}.pd small{font-size:18px;color:#fff;text-shadow:0 2px 3px #2b1633}
+.pd .avatar{width:96px;height:96px}
+.pd1 .pd-block{height:100px}.pd2 .pd-block{height:74px}.pd3 .pd-block{height:54px}
+@media (max-height:700px){.pd .avatar{width:56px;height:56px}.pd1 .pd-block{height:56px}.pd2 .pd-block{height:44px}.pd3 .pd-block{height:34px}}

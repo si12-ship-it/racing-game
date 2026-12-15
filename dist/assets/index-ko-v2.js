@@ -16,7 +16,7 @@ const __vite__mapDeps = (
   m = __vite__mapDeps,
   d = m.f ||
     (m.f = [
-      "./game-villages-v2.js",
+      "./game-villages-v2.js?v=20261215-1102",
       "./three.core-xXX0mxsb.js",
       "./physics--bs4eQnC.js",
       "./kartModel-v2.js",
@@ -3954,8 +3954,8 @@ var U = {
       beeHoming: 22,
     },
     ai: {
-      catchUpMax: 0.07,
-      slowDownMax: 0.06,
+      catchUpMax: 0.14,
+      slowDownMax: 0.02,
       catchUpRange: 140,
       shortcutChance: [0.15, 0.35, 0.55, 0.7, 0.85],
     },
@@ -4845,10 +4845,10 @@ var J = {
           )
           .join(``);
       ((n.innerHTML = `
+      <div class="podium">${[2, 1, 3].map((k) => { const w = e.rows.find((x) => x.place === k); return w ? `<div class="pd pd${k}${w.me ? ` me` : ``}">${k === 1 ? `<i>👑</i>` : ``}${this.avatar(w.character)}<small>${Z(w.me ? this.save.data.playerName : this.t(`char.${w.character}.name`))}</small><div class="pd-block">${k}</div></div>` : ``; }).join(``)}</div>
       <div class="panel res-main place-${Math.min(4, e.place)}">
         <div class="res-badge"><b>${e.place}</b><span>${Z(this.i18n.locale === `en` ? un(e.place) : ``)}</span></div>
         <h2 class="res-head">${Z(t)}</h2>
-        <div class="podium">${[2, 1, 3].map((k) => { const w = e.rows.find((x) => x.place === k); return w ? `<div class="pd pd${k}${w.me ? ` me` : ``}">${k === 1 ? `<i>👑</i>` : ``}${this.avatar(w.character)}<small>${Z(w.me ? this.save.data.playerName : this.t(`char.${w.character}.name`))}</small><div class="pd-block">${k}</div></div>` : ``; }).join(``)}</div>
         <div class="res-stats"><div><span>${Z(this.t(`results.time`))}</span><b class="mono">${G(e.time)}</b></div><div><span>${Z(this.t(`results.bestLap`))}</span><b class="mono">${e.bestLap ? G(e.bestLap) : `—`}</b></div></div>
         ${this.lastReward ? `<div class="res-coins"><div class="res-coins-top">${Y.coin}<strong>+${this.lastReward.totalCoins} ${Z(this.t(`results.coinsEarned`))}</strong></div><div class="res-coins-break"><span>${Z(this.t(`results.placeCoins`))} +${this.lastReward.placeCoins}</span><span>${Z(this.t(`results.trackCoins`))} +${this.lastReward.bonusCoins}</span><span>${Z(this.t(`results.totalCoins`))} ${this.lastReward.balance.toLocaleString()}</span></div></div>` : ``}
         <div class="res-save" data-save>
@@ -5815,7 +5815,7 @@ async function bn() {
   ] = await Promise.all([
     C(
       $(
-        () => import(`./game-villages-v2.js`),
+        () => import(`./game-villages-v2.js?v=20261215-1102`),
         __vite__mapDeps([0, 1, 2, 3]),
         import.meta.url,
       ),
