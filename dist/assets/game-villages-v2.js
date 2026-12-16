@@ -2689,14 +2689,19 @@ var Y = class {
                 y = m.clone().add(h).multiplyScalar(0.5).add(v);
               y.y += 0.3;
               let b = new n().setFromUnitVectors(new A(0, 0, 1), g);
-              this.physics.addStaticBox(y, new A(1, 2.0, _ + 0.5), b, 0, i);
+              // Keep the safety rail outside the drivable shoulder. The old 2m-wide,
+              // 4m-tall collider sat too close to the road and felt like an invisible wall.
+              this.physics.addStaticBox(y, new A(0.45, 1.25, _ + 0.18), b, 0, i);
               let x = d % 2 ? Ge : Ke;
               (et(e, t, m, h, l.right, p.right, u, x), d % 4 == 0 && r.push(m));
             }
           }
         };
-      (o(this.main, $, (e) => this.insideShortFootprint(e, 1.2)),
-        o(this.short, Be, (e) => this.insideMainFootprint(e, 1.6)));
+      // Leave a generous shoulder between the road and the safety rails.
+      // This prevents normal steering, ramps, and shortcut exits from hitting
+      // an unseen collider before the kart is actually off-course.
+      (o(this.main, 12.1, (e) => this.insideShortFootprint(e, 1.2)),
+        o(this.short, 6.6, (e) => this.insideMainFootprint(e, 1.6)));
       let s = new x();
       (s.setAttribute(`position`, new a(e, 3)),
         s.setAttribute(`color`, new a(t, 3)),
@@ -3862,7 +3867,9 @@ function createVillageThemes(scene, sceneryRoot, track, terrain, heightAt, proxi
       part('cone', x, base + 4.15 * sc, z + 0.88 * sc, 0.22 * sc, 0.8 * sc, 0.22 * sc, '#ff9a3d', 0, Math.PI / 2);
     }
     function house(x, z, size, index, floating = false) {
-      const y = heightAt(x, z) + (floating ? 9 + (index % 3) * 2.5 : 0), cloud = id === 'cloud';
+      // Houses are scenery, not airborne obstacles. Always anchor their base
+      // to the sampled terrain, including the cloud village.
+      const y = heightAt(x, z), cloud = id === 'cloud';
       const wall = cloud ? ['#fffaf0','#f4fbff','#e6f2ff'][index % 3] : id === 'christmas' ? ['#d4555b','#f0cf9e','#6fa4a8'][index % 3] : ['#f0c688','#f9dfa8','#cc8e5e'][index % 3];
       if (cloud) puff(x, y - size * 0.3, z, size * 0.75);
       part(cloud ? 'roundhouse' : 'box', x, y + size * 0.47, z, size, size * 0.94, size * 0.82, wall);
@@ -3968,7 +3975,7 @@ function createVillageThemes(scene, sceneryRoot, track, terrain, heightAt, proxi
       for (let k = 0; k < 14; k++) {
         const sp = track.main.at((k / 14) * track.length);
         const stAt = sp.pos.clone().addScaledVector(sp.right, (k % 2 ? 1 : -1) * 18);
-        part('foliage', stAt.x, stAt.y + 8 + (k % 3) * 3, stAt.z, 1.2, 1.2, 1.2, '#ffe878', k, 0, true);
+        part('foliage', stAt.x, stAt.y + 2.2 + (k % 3) * 0.8, stAt.z, 1.2, 1.2, 1.2, '#ffe878', k, 0, true);
       }
     } else {
       for (let k = 0; k < 75; k++) {
