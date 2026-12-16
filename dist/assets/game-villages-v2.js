@@ -72,7 +72,20 @@ const CHARACTER_ABILITIES = {
   bunny: { id: `cloudHop`, name: `구름 점프`, cooldown: 9.5, duration: 1.15, color: `#74d6ff` },
   frog: { id: `pondSkip`, name: `연못 스킵`, cooldown: 9, duration: 3.2, color: `#8be06e` },
 };
-const HARD_PTS = {"candy":[[-42,4,0],[30,4,0],[61.6,-4.6,3.5],[88,-24,2],[102,-80,5],[95.4,-107.6,9.5],[78,-130,9],[25,-156,13],[-4.8,-149,14.5],[-35,-154,16],[-61.2,-171.5,16],[-92,-178,11],[-121.5,-168.2,11.5],[-145,-148,7],[-157.3,-121.4,7.5],[-158,-92,3],[-153.6,-64.8,4.5],[-138,-42,1],[-109.8,-31.1,0.7],[-88,-10,0.4]],"christmas":[[-54,2,0],[28,2,0],[66,-5.4,3],[100,-24,1],[128,-72,4],[106,-118,7],[55,-140,10],[25.6,-143.3,12],[0,-158,14],[-32.6,-171.8,18.5],[-68,-174,18],[-94.7,-156.5,15.5],[-126,-150,13],[-158,-104,7],[-162,-76.6,7.5],[-154,-50,3],[-140.4,-26.9,4],[-118,-12,0]],"autumn":[[-50,4,0],[46,4,0],[77.6,-4.6,3.5],[104,-24,2],[124,-78,5],[96,-116,8],[30,-126,9],[-6,-120,8],[-42,-126,7],[-70.8,-143.6,8.5],[-104,-150,5],[-128.5,-169.1,4.5],[-144,-196,4],[-144.9,-221.2,6],[-134,-244,8],[-109.2,-256.3,12.5],[-92,-278,12],[-57.7,-288,12.5],[-22,-286,13],[14,-274.1,14.5],[52,-274,11],[80.3,-288.7,9.5],[112,-292,8],[132.9,-311.6,8.5],[144,-338,4],[138.4,-362.7,5],[122,-382,1],[88,-387.3,0.5],[58,-404,0],[19.5,-407,2.5],[-18,-398,0],[-53.1,-380.3,0.5],[-92,-374,1],[-120,-357.5,4.5],[-140,-332,3],[-143.3,-303.1,4],[-158,-278,5],[-180.1,-253.1,7],[-192,-222,4],[-180.1,-191.1,3],[-180,-158,2],[-164.8,-127.4,3.5],[-140,-104,0],[-114.4,-82.9,0],[-98,-54,0]],"cloud":[[-52,2,5],[22,2,8],[47.5,-16.4,12],[78,-24,16],[108,-70,24],[94,-118,20],[50,-148,14],[0,-142,20],[-22.1,-128.3,24],[-48,-126,28],[-74.4,-139.8,33.5],[-104,-142,34],[-129.4,-132,34.5],[-148,-112,30],[-162,-64,22],[-142,-20,14],[-96,4,7]]};
+function hardenPts(def) {
+  const out = [], keep = [def.rampPt, def.short.from, def.short.to];
+  let side = 1;
+  def.pts.forEach((p, i) => {
+    out.push(p);
+    const q = def.pts[i + 1];
+    if (!q || i === 0) return;
+    const mx = (p[0] + q[0]) / 2, mz = (p[1] + q[1]) / 2, dx = q[0] - p[0], dz = q[1] - p[1], len = Math.hypot(dx, dz);
+    if (len < 40 || keep.some((k) => Math.hypot(k[0] - mx, k[1] - mz) < 30)) return;
+    out.push([mx - (dz / len) * 7 * side, mz + (dx / len) * 7 * side, (p[2] + q[2]) / 2 + (side > 0 ? 4 : -0.5)]);
+    side = -side;
+  });
+  return out;
+}
 function abilityFor(e) { return CHARACTER_ABILITIES[e?.id] || CHARACTER_ABILITIES.hamster; }
 var V = new A(0, 1, 0);
 function H(e) {
@@ -1674,8 +1687,100 @@ var Y = class {
           (this.launchBee(e, r), this.hooks.sfx(`beeLaunch`, e.position));
           break;
         }
+        case `rocket`:
+          (r.boost(3.2, 1.34),
+            r.cancelDrift(),
+            this.fx.ring(e.position.clone().addScaledVector(i, -1.5), `#ff7a3a`, 22, 9, 0.7),
+            this.fx.confetti(e.position, 18, 0.8),
+            this.hooks.sfx(`pepper`, e.position));
+          break;
+        case `shockwave`: {
+          for (let o of t) {
+            if (o === e || o.finished || o.position.distanceTo(e.position) > 18) continue;
+            if (o.shielded) (o.shieldTime = 0), this.fx.bubblePop(o.position), this.hooks.blocked(o);
+            else o.kart.spinOut(0.8, 0.5), o.bounce(1.1), this.hooks.hit(o, e, `bee`);
+          }
+          this.fx.ring(e.position, `#ffd84d`, 26, 18, 1.2);
+          this.hooks.sfx(`beeHit`, e.position);
+          break;
+        }
+        case `triple`:
+          (this.dropTrap(e, 2.6, 0),
+            this.dropTrap(e, 5.2, -2.2),
+            this.dropTrap(e, 5.2, 2.2),
+            this.hooks.sfx(`taffyDrop`, e.position));
+          break;
+        case `frost`: {
+          let ix = t.indexOf(e);
+          for (let o of t.slice(0, Math.max(0, ix))) {
+            if (o.finished) continue;
+            if (o.shielded) (o.shieldTime = 0), this.fx.bubblePop(o.position), this.hooks.blocked(o);
+            else o.kart.stick(1), (o.goo = 1), this.fx.ring(o.position, `#bfeaff`, 18, 8, 0.8), this.hooks.hit(o, e, `taffy`);
+          }
+          this.fx.ring(e.position, `#bfeaff`, 22, 10, 0.9);
+          this.hooks.sfx(`shieldUp`, e.position);
+          break;
+        }
+        case `swarm`: {
+          let ix = t.indexOf(e),
+            aa = ix > 0 ? t[ix - 1] : null,
+            bb = ix > 1 ? t[ix - 2] : null;
+          (this.launchBee(e, aa), bb && this.launchBee(e, bb), this.hooks.sfx(`beeLaunch`, e.position));
+          break;
+        }
       }
       return n;
+    }
+    applyRemote(src, kind, targets, me, hitMe) {
+      const guard = () => {
+        if (me.finished || me.respawnTime > 0) return !1;
+        if (me.shielded) return (me.shieldTime = 0), this.fx.bubblePop(me.position), this.hooks.blocked(me), !1;
+        return !0;
+      };
+      switch (kind) {
+        case `bee`:
+        case `swarm`:
+          if (targets.length) for (const o of targets) this.launchBee(src, o);
+          else this.launchBee(src, null);
+          this.hooks.sfx(`beeLaunch`, src.position);
+          break;
+        case `taffy`:
+          this.dropTrap(src, 2.6, 0);
+          this.hooks.sfx(`taffyDrop`, src.position);
+          break;
+        case `triple`:
+          this.dropTrap(src, 2.6, 0);
+          this.dropTrap(src, 5.2, -2.2);
+          this.dropTrap(src, 5.2, 2.2);
+          this.hooks.sfx(`taffyDrop`, src.position);
+          break;
+        case `lightning`:
+          if (hitMe && guard()) me.kart.spinOut(0.9, 0.55), me.bounce(1.2), this.fx.ring(me.position, `#8fd8ff`, 20, 8, 1), this.hooks.hit(me, src, `bee`);
+          this.hooks.sfx(`beeHit`, src.position);
+          break;
+        case `magnet`:
+          if (hitMe && guard()) me.kart.stick(1.2), (me.goo = 1.2), this.hooks.hit(me, src, `taffy`);
+          break;
+        case `frost`:
+          if (hitMe && guard()) me.kart.stick(1), (me.goo = 1), this.fx.ring(me.position, `#bfeaff`, 18, 8, 0.8), this.hooks.hit(me, src, `taffy`);
+          this.fx.ring(src.position, `#bfeaff`, 22, 10, 0.9);
+          break;
+        case `shockwave`:
+          if (src.position.distanceTo(me.position) <= 18 && guard()) me.kart.spinOut(0.8, 0.5), me.bounce(1.1), this.hooks.hit(me, src, `bee`);
+          this.fx.ring(src.position, `#ffd84d`, 26, 18, 1.2);
+          this.hooks.sfx(`beeHit`, src.position);
+          break;
+        case `shield`:
+          src.shieldTime = I.items.shieldSeconds;
+          break;
+        case `star`:
+          src.shieldTime = 4.5;
+          break;
+        case `rocket`:
+        case `pepper`:
+          this.fx.ring(src.position.clone().addScaledVector(src.kart.forward, -1.5), `#ff7a3a`, 16, 7, 0.5);
+          break;
+      }
     }
     beeFor(e) {
       return this.bees.find((t) => t.target === e);
@@ -1736,10 +1841,11 @@ var Y = class {
           }));
       }
     }
-    dropTrap(e) {
+    dropTrap(e, back = 2.6, side = 0) {
       let t = e.kart,
         n = t.forward,
-        r = t.position.clone().addScaledVector(n, -2.6);
+        r = t.position.clone().addScaledVector(n, -back);
+      side && ((r.x += n.z * side), (r.z -= n.x * side));
       r.y += 0.5;
       let i = new p(),
         a = new z();
@@ -2070,7 +2176,7 @@ var Y = class {
       ],
       short: { from: [104, -38], via: [[102, -72, 4], [82, -104, 7]], to: [42, -122] },
       rampPt: [52, -274],
-      padPts: [[112, -72, -2.5], [-40, -132, 0], [-170, -214, 3]],
+      padPts: [[112, -72, -2.5], [-40, -132, 0], [-148, -214, 3]],
       itemPts: [[14, 4], [30, -124], [-134, -300]],
       archOffset: -14,
       ponds: [{ x: -82, z: -92, r: 24 }, { x: 72, z: -350, r: 16 }],
@@ -2153,7 +2259,7 @@ var Y = class {
         (this.def = def),
         (this.roadPal = Object.fromEntries(Object.entries(rp).map(([k, v]) => [k, new E(v)]))),
         (this.main = new U(
-          HARD_PTS[COURSE_DEFS[mapId] ? mapId : `candy`].map(([e, t, n]) => ({ x: e, y: n, z: t })),
+          hardenPts(def).map(([e, t, n]) => ({ x: e, y: n, z: t })),
           { closed: !0, step: 1, halfWidth: 8 },
         )),
         this.main.length);
@@ -2241,8 +2347,6 @@ var Y = class {
         this.buildPads(),
         this.buildRamps(),
         this.buildStartLine(),
-        this.buildCave(),
-        this.buildAdventureObstacles(),
         this.buildThemedObstacles());
       let l = s + (def.archOffset ?? -10),
         arch2S = def.arch2Pt ? o(def.arch2Pt[0], def.arch2Pt[1]) : null;
@@ -2258,13 +2362,11 @@ var Y = class {
     buildThemedObstacles() {
       const props = new p();
       this.solids = [];
-      const extra = [[0.12, 1.8], [0.53, -1.6], [0.67, 1.5], [0.91, -2], [0.08, -3], [0.15, -0.5], [0.34, 1], [0.47, 3], [0.48, -5], [0.59, -1], [0.73, -2.5], [0.87, 2.5]];
-      const solid = (ratio, lateral, w, d) => {
+      const extra = [[0.12, 1.8], [0.53, -1.6], [0.67, 1.5], [0.91, -2]];
+      const solid = (ratio, lateral, w, d, hgt = 3) => {
         const s = this.main.length * ratio, pos = at(ratio, lateral);
-        if (this.ramps.some((r) => Math.abs(this.main.delta(r.s, s)) < 25)) return !1;
-        this.physics.addStaticBox(pos, new A(w, 4, d), new n().setFromAxisAngle(new A(0, 1, 0), this.main.yawAt(s)), 0, J(q.WALL, q.KART | q.DEBRIS));
+        this.physics.addStaticBox(pos, new A(w, hgt, d), new n().setFromAxisAngle(new A(0, 1, 0), this.main.yawAt(s)), 0, J(q.WALL, q.KART | q.DEBRIS));
         this.solids.push({ position: pos, radius: w / 2, hazard: !0 });
-        return !0;
       };
       const add = (mesh, at, yaw = 0) => {
         mesh.position.copy(at); mesh.rotation.y = yaw; mesh.castShadow = !0; mesh.receiveShadow = !0; props.add(mesh);
@@ -2275,28 +2377,28 @@ var Y = class {
       };
       if (this.mapId === `candy`) {
         for (const [ratio, lateral] of [[0.20,-5.2],[0.24,5.1],[0.28,-3.4],[0.33,4.6],[0.39,-4.8],[0.74,4.8],[0.80,-4.6], ...extra]) {
-          if (!solid(ratio, lateral, 2.8, 2.8)) continue;
+          solid(ratio, lateral, 2.8, 2.8, 3.1);
           const g = new F(new h(1.55, 3.4, 4.6), new P({ color: `#ff77b7`, roughness: 0.3, flatShading: !0 }));
           add(g, at(ratio, lateral));
           const cap = new F(new m(1.0, 1), new P({ color: `#ffe36d`, roughness: 0.2 })); cap.scale.set(1.2, 0.28, 1.2); add(cap, at(ratio, lateral).setY(at(ratio,lateral).y + 1.35));
         }
       } else if (this.mapId === `christmas`) {
         for (const [ratio, lateral] of [[0.40,-5.4],[0.45,4.8],[0.50,-4.4],[0.56,4.6],[0.62,-4.2],[0.79,4.4],[0.84,-4.2], ...extra]) {
-          if (!solid(ratio, lateral, 3.1, 3.1)) continue;
+          solid(ratio, lateral, 3.1, 3.1, 3.5);
           const g = new F(new h(1.75, 3.8, 4.8), new P({ color: `#ffffff`, roughness: 0.95, flatShading: !0 }));
           add(g, at(ratio, lateral));
           const band = new F(new _(1.25, 0.09, 8, 18), new P({ color: `#8edbff` })); band.rotation.x = Math.PI / 2; add(band, at(ratio,lateral).setY(at(ratio,lateral).y + 0.35));
         }
       } else if (this.mapId === `autumn`) {
         for (const [ratio, lateral] of [[0.18,-5.2],[0.24,4.6],[0.30,-5.0],[0.36,4.8],[0.65,-4.8],[0.71,4.8],[0.77,-4.6], ...extra]) {
-          if (!solid(ratio, lateral, 5, 1.3)) continue;
+          solid(ratio, lateral, 5, 1.3, 1.5);
           const log = new F(new r(0.72, 0.72, 5.2, 10), new P({ color: `#9b5b35`, roughness: 0.88, flatShading: !0 }));
           log.rotation.z = Math.PI / 2; add(log, at(ratio,lateral), this.main.yawAt(this.main.length*ratio));
           const leaf = new F(new m(1.0, 1), new P({ color: `#f3a33d`, transparent: !0, opacity: 0.9 })); leaf.scale.set(2.6, 0.18, 1.5); add(leaf, at(ratio,lateral).setY(at(ratio,lateral).y + 0.35));
         }
       } else if (this.mapId === `cloud`) {
         for (const [ratio, lateral] of [[0.16,-4.8],[0.22,4.8],[0.28,-4.6],[0.70,4.6],[0.76,-4.6],[0.82,4.5], ...extra]) {
-          if (!solid(ratio, lateral, 3.6, 2.2)) continue;
+          solid(ratio, lateral, 3.6, 2.2, 0.9);
           const ring = new F(new _(2.35, 0.32, 10, 28), new P({ color: `#ff8ecb`, emissive: `#ffc8ef`, emissiveIntensity: 0.35 }));
           ring.rotation.x = Math.PI / 2; add(ring, at(ratio,lateral).setY(at(ratio,lateral).y + 2.3));
           const cloud = new F(new m(1.0, 1), new P({ color: `#ffffff`, transparent: !0, opacity: 0.9 })); cloud.scale.set(3.1, 0.42, 1.7); add(cloud, at(ratio,lateral));
@@ -2574,9 +2676,9 @@ var Y = class {
             l = a.closed ? c : c - 2;
           for (let u of [-1, 1]) {
             let d = 0;
-            for (let f = 0; f < l; f += 1) {
+            for (let f = 0; f < l; f += 2) {
               let l = a.samples[f],
-                p = a.samples[(f + 1) % c],
+                p = a.samples[(f + 2) % c],
                 m = l.pos.clone().addScaledVector(l.right, u * o),
                 h = p.pos.clone().addScaledVector(p.right, u * o);
               if (((d += 1), s(m) || s(h))) continue;
@@ -2585,9 +2687,9 @@ var Y = class {
               g.normalize();
               let v = new A(l.right.x, 0, l.right.z).multiplyScalar(u * 0.5),
                 y = m.clone().add(h).multiplyScalar(0.5).add(v);
-              y.y += 2;
+              y.y += 0.3;
               let b = new n().setFromUnitVectors(new A(0, 0, 1), g);
-              this.physics.addStaticBox(y, new A(1, 6, _ + 0.5), b, 0, i);
+              this.physics.addStaticBox(y, new A(1, 2.0, _ + 0.5), b, 0, i);
               let x = d % 2 ? Ge : Ke;
               (et(e, t, m, h, l.right, p.right, u, x), d % 4 == 0 && r.push(m));
             }
@@ -2759,92 +2861,6 @@ var Y = class {
       let o = new F(i, new P({ vertexColors: !0, roughness: 0.6, side: 2 }));
       ((o.receiveShadow = !0), this.group.add(o));
     }
-    buildCave() {
-      const root = new p();
-      root.name = `adventure-cave`;
-      const caveStart = this.main.length * 0.28;
-      const caveLength = Math.min(48, this.main.length * 0.16);
-      const segment = 4.8;
-      const rock = new P({ color: this.mapId === `christmas` ? `#35516b` : `#3a293f`, roughness: 1, flatShading: !0 });
-      const inner = new P({ color: `#171526`, roughness: 1, flatShading: !0 });
-      const glow = new P({ color: `#8de8ff`, emissive: `#35b9ff`, emissiveIntensity: 2.2, roughness: 0.35 });
-      const rockGeo = new j(2.4, 9.5, segment + 0.35);
-      const roofGeo = new j(21.5, 2.6, segment + 0.35);
-      const innerGeo = new j(18.5, 0.8, segment + 0.12);
-      const lightGeo = new h(0.34, 10, 6);
-      const caveSolids = [];
-      for (let s = caveStart; s < caveStart + caveLength; s += segment) {
-        const at = this.main.at(s), yaw = this.main.yawAt(s);
-        for (const side of [-1, 1]) {
-          const wall = new F(rockGeo, rock);
-          wall.position.copy(at.pos).addScaledVector(at.right, side * 9.55);
-          wall.position.y += 3.4;
-          wall.rotation.y = yaw;
-          wall.castShadow = wall.receiveShadow = !0;
-          root.add(wall);
-          caveSolids.push([wall.position.clone(), side]);
-        }
-        const roof = new F(roofGeo, rock);
-        roof.position.copy(at.pos); roof.position.y += 8.2; roof.rotation.y = yaw;
-        roof.castShadow = roof.receiveShadow = !0; root.add(roof);
-        const ceiling = new F(innerGeo, inner);
-        ceiling.position.copy(at.pos); ceiling.position.y += 6.85; ceiling.rotation.y = yaw; root.add(ceiling);
-        if (Math.round((s - caveStart) / segment) % 2 === 0) {
-          const lamp = new F(lightGeo, glow);
-          lamp.position.copy(at.pos); lamp.position.y += 6.35; lamp.rotation.y = yaw; root.add(lamp);
-        }
-      }
-      const portal = (s, flip = 1) => {
-        const at = this.main.at(s), yaw = this.main.yawAt(s), frame = new p();
-        for (const side of [-1, 1]) {
-          const pillar = new F(new j(2.8, 11.5, 2.3), rock);
-          pillar.position.copy(at.pos).addScaledVector(at.right, side * 9.4); pillar.position.y += 4.2; pillar.rotation.y = yaw; frame.add(pillar);
-        }
-        const lintel = new F(new j(21.2, 2.8, 2.4), rock);
-        lintel.position.copy(at.pos); lintel.position.y += 8.4; lintel.rotation.y = yaw; frame.add(lintel);
-        frame.traverse((mesh) => { mesh.castShadow = mesh.receiveShadow = !0; });
-        root.add(frame);
-      };
-      portal(caveStart - 1.8); portal(caveStart + caveLength + 1.8, -1);
-      const hazardMat = new P({ color: `#6d4152`, roughness: 1, flatShading: !0 });
-      for (let k = 0; k < 4; k += 1) {
-        const s = caveStart + 8 + k * 8.5, at = this.main.at(s), side = k % 2 ? 1 : -1;
-        const boulder = new F(new h(1.9, 7, 5), hazardMat);
-        boulder.position.copy(at.pos).addScaledVector(at.right, side * 5.0); boulder.position.y += 1.45; boulder.scale.set(1.25, 1.0 + (k % 2) * 0.35, 1.0); boulder.rotation.y = this.main.yawAt(s) + side * 0.35; boulder.castShadow = boulder.receiveShadow = !0; root.add(boulder);
-        this.physics.addStaticBox(boulder.position, new A(2.8, 3.2, 2.8), new n().setFromAxisAngle(new A(0, 1, 0), boulder.rotation.y), 0, J(q.WALL, q.KART | q.DEBRIS));
-      }
-      root.userData.caveStart = caveStart; root.userData.caveEnd = caveStart + caveLength;
-      this.group.add(root);
-    }
-    buildAdventureObstacles() {
-      const root = new p();
-      root.name = `adventure-obstacles`;
-      const barrelMat = new P({ color: `#ff8b3d`, roughness: 0.75, flatShading: !0 });
-      const stripeMat = new P({ color: `#fff1b0`, roughness: 0.65, flatShading: !0 });
-      const rockMat = new P({ color: `#6b5367`, roughness: 1, flatShading: !0 });
-      const gateMat = new P({ color: this.mapId === `christmas` ? `#dff6ff` : `#c95b67`, roughness: 0.8, flatShading: !0 });
-      const addCollider = (pos, size, yaw = 0) => this.physics.addStaticBox(pos, size, new n().setFromAxisAngle(new A(0, 1, 0), yaw), 0, J(q.WALL, q.KART | q.DEBRIS));
-      const barrel = (s, lateral) => {
-        const at = this.main.at(s), yaw = this.main.yawAt(s), pos = at.pos.clone().addScaledVector(at.right, lateral); pos.y += 0.7;
-        const body = new F(new h(0.62, 0.72, 1.4, 10), barrelMat); body.position.copy(pos); body.rotation.y = yaw; body.castShadow = body.receiveShadow = !0; root.add(body);
-        const stripe = new F(new h(0.64, 0.64, 0.18, 10), stripeMat); stripe.position.copy(pos); stripe.position.y += 0.15; root.add(stripe);
-        addCollider(pos, new A(1.35, 1.6, 1.35), yaw);
-      };
-      for (const [ratio, lateral] of [[0.11,-3.7],[0.17,3.7],[0.36,-4.2],[0.42,4.2],[0.68,-3.8],[0.76,3.8],[0.88,-4.1]]) barrel(this.main.length * ratio, lateral);
-      for (const [ratio, lateral] of [[0.23,4.8],[0.57,-4.8]]) {
-        const at = this.main.at(this.main.length * ratio), yaw = this.main.yawAt(this.main.length * ratio), pos = at.pos.clone().addScaledVector(at.right, lateral); pos.y += 1.0;
-        const rock = new F(new r(0.25, 1.55, 1.15, 7), rockMat); rock.position.copy(pos); rock.rotation.y = yaw + 0.4; rock.scale.set(1.2, 1.35, 1.5); rock.castShadow = rock.receiveShadow = !0; root.add(rock);
-        addCollider(pos, new A(2.3, 2.8, 2.3), yaw);
-      }
-      for (const [ratio, side] of [[0.49,-1],[0.82,1]]) {
-        const at = this.main.at(this.main.length * ratio), yaw = this.main.yawAt(this.main.length * ratio);
-        for (const lateral of [-side * 6.6, side * 6.6]) {
-          const post = new F(new j(0.65, 4.8, 0.65), gateMat); post.position.copy(at.pos).addScaledVector(at.right, lateral); post.position.y += 2.4; post.rotation.y = yaw; post.castShadow = post.receiveShadow = !0; root.add(post);
-        }
-        const beam = new F(new j(14.2, 0.55, 0.65), stripeMat); beam.position.copy(at.pos); beam.position.y += 4.7; beam.rotation.y = yaw; root.add(beam);
-      }
-      this.group.add(root);
-    }
   };
 function Qe(e, t) {
   let n = Math.sin(e * 12.9898 + t * 78.233) * 43758.5453,
@@ -2856,11 +2872,10 @@ function $e(e, t, n, r, i = 0, o) {
     c = [],
     l = e.samples.length,
     u = e.closed ? l : l - 1,
-    step = e.closed && l % n !== 0 ? 1 : n,
     d = new A();
-  for (let a = 0; a < u; a += step) {
+  for (let a = 0; a < u; a += n) {
     let u = e.samples[a],
-      f = e.samples[Math.min(e.closed ? (a + step) % l : a + step, l - 1)];
+      f = e.samples[Math.min(e.closed ? (a + n) % l : a + n, l - 1)];
     (o && o(u.pos) && o(f.pos)) ||
       t.forEach((e, t) => {
         for (let o = 0; o < r; o += 1) {
@@ -2888,7 +2903,7 @@ function $e(e, t, n, r, i = 0, o) {
 function et(e, t, n, r, i, a, o, s) {
   let c = 0.34,
     l = 0.25,
-    u = 0.95,
+    u = 1.25,
     d = n.clone(),
     f = r.clone(),
     p = n.clone().addScaledVector(i, o * c),
@@ -2983,7 +2998,7 @@ var nt = class {
         (this.progress = me(a.s, i.length)),
         n ||
           (this.driver = new be({
-            skill: Math.min(1, o + 0.2),
+            skill: o,
             lane: ((e * 0.37) % 1) * 1.2 - 0.6,
             bravery: 0.4 + o * 0.6,
             wobble: (1 - o) * 0.5,
@@ -3392,13 +3407,6 @@ function ut(t, o, c, u) {
     new P({ vertexColors: !0, flatShading: !0, roughness: 0.92 }),
   );
   ((me.receiveShadow = !0), root.add(me));
-  const groundSkirt = new F(
-    new j(620, 8, 1400),
-    new P({ color: `#6f9f83`, roughness: 1, flatShading: !0 }),
-  );
-  groundSkirt.position.set(-30, -7.5, -80);
-  groundSkirt.receiveShadow = !0;
-  root.add(groundSkirt);
   let ge = new F(new te(420, 1400, 48), new b({ color: `#b6ecff` }));
   ((ge.rotation.x = -Math.PI / 2), ge.position.set(-30, 16, -80), root.add(ge));
   let _e = new P({
@@ -3801,7 +3809,6 @@ function createVillageThemes(scene, sceneryRoot, track, terrain, heightAt, proxi
   function build(id) {
     const root = new p(), batches = new Map(), rand = it(id === 'christmas' ? 1248 : id === 'autumn' ? 7431 : 4265);
     root.name = 'village-' + id;
-    const groundY = id === 'cloud' ? -3.2 : -0.8;
     const tc = track.landmarks.treeCenter;
     const ponds = track.def?.ponds ?? [];
     function part(kind, x, y, z, sx, sy, sz, color, yaw = 0, tilt = 0, lit = false) {
@@ -3814,7 +3821,7 @@ function createVillageThemes(scene, sceneryRoot, track, terrain, heightAt, proxi
       for (let i = 0; i < 5; i++) part('ball', x + (i - 2) * size * 0.68, y + Math.sin(i * 1.7) * size * 0.18, z + (i % 2) * size * 0.3, size, size * (0.55 + (i % 2) * 0.15), size * 0.85, color);
     }
     function tree(x, z, size) {
-      const y = groundY;
+      const y = heightAt(x, z);
       if (id === 'christmas') {
         part('trunk', x, y + size * 0.22, z, size * 0.16, size * 0.44, size * 0.16, '#7a5240');
         for (let k = 0; k < 3; k++) {
@@ -3847,7 +3854,7 @@ function createVillageThemes(scene, sceneryRoot, track, terrain, heightAt, proxi
       part('trunk', x, y + size * 1.02, z, size * 0.11, size * 0.30, size * 0.11, '#5d733e', 0.3, 0.2);
     }
     function snowman(x, z, sc = 1) {
-      const base = groundY;
+      const base = heightAt(x, z);
       for (let k = 0; k < 3; k++) part('ball', x, base + [1.2, 2.85, 4.1][k] * sc, z, [1.55, 1.18, 0.82][k] * sc, [1.4, 1.05, 0.78][k] * sc, [1.55, 1.18, 0.82][k] * sc, '#ffffff');
       part('trunk', x, base + 4.95 * sc, z, 0.86 * sc, 0.9 * sc, 0.86 * sc, '#33445c');
       part('trunk', x, base + 4.5 * sc, z, 1.2 * sc, 0.15 * sc, 1.2 * sc, '#33445c');
@@ -3855,7 +3862,7 @@ function createVillageThemes(scene, sceneryRoot, track, terrain, heightAt, proxi
       part('cone', x, base + 4.15 * sc, z + 0.88 * sc, 0.22 * sc, 0.8 * sc, 0.22 * sc, '#ff9a3d', 0, Math.PI / 2);
     }
     function house(x, z, size, index, floating = false) {
-      const y = groundY, cloud = id === 'cloud';
+      const y = heightAt(x, z) + (floating ? 9 + (index % 3) * 2.5 : 0), cloud = id === 'cloud';
       const wall = cloud ? ['#fffaf0','#f4fbff','#e6f2ff'][index % 3] : id === 'christmas' ? ['#d4555b','#f0cf9e','#6fa4a8'][index % 3] : ['#f0c688','#f9dfa8','#cc8e5e'][index % 3];
       if (cloud) puff(x, y - size * 0.3, z, size * 0.75);
       part(cloud ? 'roundhouse' : 'box', x, y + size * 0.47, z, size, size * 0.94, size * 0.82, wall);
@@ -3882,7 +3889,7 @@ function createVillageThemes(scene, sceneryRoot, track, terrain, heightAt, proxi
 
     // Giant 32m Illuminated Christmas Tree Roundabout centerpiece!
     if (id === 'christmas' && tc) {
-      const base = groundY;
+      const base = heightAt(tc.x, tc.z);
       // Festive snow plaza ring + wooden tree base
       part('roundhouse', tc.x, base + 0.35, tc.z, 26, 0.7, 26, '#e8f7ff');
       part('roundhouse', tc.x, base + 0.85, tc.z, 21, 0.55, 21, '#e84862');
@@ -3932,14 +3939,14 @@ function createVillageThemes(scene, sceneryRoot, track, terrain, heightAt, proxi
       if (tc && Math.hypot(at.x - tc.x, at.z - tc.z) < 25) continue;
       if (ponds.some(p => Math.hypot(at.x - p.x, at.z - p.z) < p.r * 1.1)) continue;
       if (id === 'cloud') {
-        if (k % 2 === 0) puff(at.x, groundY + 0.5, at.z, 3.6 + rand() * 2.8, k % 3 === 0 ? '#ffffff' : '#eaf8ff');
+        if (k % 2 === 0) puff(at.x, heightAt(at.x, at.z) + 0.5, at.z, 3.6 + rand() * 2.8, k % 3 === 0 ? '#ffffff' : '#eaf8ff');
         if (k % 8 === 0) house(at.x, at.z, 4.4 + rand() * 1.5, k, true);
       } else {
         tree(at.x, at.z, 7.5 + rand() * 6);
         if (k % 4 === 0) {
           const dx = at.x + 2.5, dz = at.z + 2.5;
-          if (id === 'autumn') pumpkin(dx, groundY, dz, 1.2 + rand());
-          else present(dx, groundY, dz, 1.3 + rand(), k % 2 ? '#e64566' : '#3ca37c');
+          if (id === 'autumn') pumpkin(dx, heightAt(dx, dz), dz, 1.2 + rand());
+          else present(dx, heightAt(dx, dz), dz, 1.3 + rand(), k % 2 ? '#e64566' : '#3ca37c');
         }
       }
     }
@@ -4805,7 +4812,8 @@ var bt = [0.92, 0.84, 0.76, 0.68, 0.6],
             kart: n.kart || `default`,
             accessory: n.accessory || `none`,
           });
-        (this.remoteById.set(n.id, i),
+        ((i.isRemote = !0),
+          this.remoteById.set(n.id, i),
           this.racers.push(i),
           this.scene.add(
             i.view.root,
@@ -4818,11 +4826,60 @@ var bt = [0.92, 0.84, 0.76, 0.68, 0.6],
     applyRemotePose(e, t) {
       let n = this.remoteById.get(e);
       if (!n) return;
-      let r = this.track.locate(
-        new A(t.x, n.position.y, t.z),
-        n.tracker,
-      ).height;
-      n.kart.teleport(new A(t.x, r, t.z), t.heading);
+      n.netTarget = { x: t.x, z: t.z, heading: t.heading, vx: t.vx || 0, vz: t.vz || 0, at: performance.now() };
+    }
+    playerUse(r) {
+      const kind = r.item;
+      if (!kind) return null;
+      const ord = this.ordered,
+        ix = ord.indexOf(r);
+      const idOf = (x) => {
+        for (const [id, v] of this.remoteById) if (v === x) return id;
+        return null;
+      };
+      const ids = (list) => list.filter((x) => x && !x.finished).map(idOf).filter(Boolean);
+      let targets = [];
+      if (kind === `bee` || kind === `magnet`) targets = ids([ix > 0 ? ord[ix - 1] : null]);
+      else if (kind === `swarm`) targets = ids([ix > 0 ? ord[ix - 1] : null, ix > 1 ? ord[ix - 2] : null]);
+      else if (kind === `lightning` || kind === `frost`) targets = ids(ord.slice(0, Math.max(0, ix)));
+      const used = this.items.use(r, ord);
+      used && this.netUse && this.netUse(used, targets);
+      return used;
+    }
+    applyRemoteItem(pid, kind, ids, myId) {
+      const src = this.remoteById.get(pid);
+      if (!src || !this.player || this.phase === `intro` || this.phase === `countdown`) return;
+      const list = (ids || []).filter((i) => i !== myId).map((i) => this.remoteById.get(i)).filter(Boolean);
+      const hitMe = (ids || []).includes(myId);
+      this.items.applyRemote(src, kind, hitMe ? [this.player, ...list] : list, this.player, hitMe);
+    }
+    updateRemotes(dt) {
+      const now = performance.now();
+      for (const n of this.remoteById.values()) {
+        const g = n.netTarget;
+        if (!g) continue;
+        const age = Math.min(0.25, (now - g.at) / 1000);
+        const tx = g.x + g.vx * age, tz = g.z + g.vz * age;
+        const cur = n.netCur || (n.netCur = { x: tx, z: tz, h: g.heading });
+        const dx = tx - cur.x, dz = tz - cur.z;
+        if (dx * dx + dz * dz > 900) { cur.x = tx; cur.z = tz; cur.h = g.heading; }
+        else {
+          const k = 1 - Math.exp(-dt * 14);
+          cur.x += dx * k; cur.z += dz * k;
+          let dh = g.heading - cur.h;
+          dh = Math.atan2(Math.sin(dh), Math.cos(dh));
+          cur.h += dh * k;
+        }
+        const loc = this.track.locate(new A(cur.x, n.position.y, cur.z), n.tracker);
+        const h = loc.height;
+        n.kart.teleport(new A(cur.x, h, cur.z), cur.h);
+        if (this.phase === `racing` || this.phase === `done`) {
+          const { state } = ge(n.progress, loc.mainS, this.track.length, this.raceTime);
+          n.progress = state;
+        }
+        n.kart.velocity.set(g.vx, 0, g.vz);
+        n.kart.speed = Math.hypot(g.vx, g.vz);
+      }
     }
     skipIntro() {
       this.mode === `playing` &&
@@ -4890,6 +4947,7 @@ var bt = [0.92, 0.84, 0.76, 0.68, 0.6],
           this.phase === `countdown` &&
           this.stepCountdown(),
         t && (this.raceTime += e));
+      this.updateRemotes(e);
       let n = this.items.obstacles().concat(this.track.solids || []);
       for (let r of this.racers)
         if (![...this.remoteById.values()].includes(r)) {
@@ -4925,7 +4983,7 @@ var bt = [0.92, 0.84, 0.76, 0.68, 0.6],
               (this.cam.lookBack = this.input.held(`lookBack`)),
               this.input.consume(`ability`) && r.useAbility(this.racers),
               this.input.consume(`item`) &&
-                this.items.use(r, this.ordered) &&
+                this.playerUse(r) &&
                 this.tutorial &&
                 this.tutorialStep === `item` &&
                 this.advanceTutorial(`shortcut`),
@@ -5096,6 +5154,7 @@ var bt = [0.92, 0.84, 0.76, 0.68, 0.6],
     aiItems(e, t) {
       if (
         !e.item ||
+        e.isRemote ||
         this.phase === `countdown` ||
         this.phase === `intro` ||
         ((e.aiItemDelay -= t), e.aiItemDelay > 0)
@@ -5108,6 +5167,7 @@ var bt = [0.92, 0.84, 0.76, 0.68, 0.6],
         case `shield`:
           i = !!this.items.beeFor(e) || r < t * 0.25;
           break;
+        case `rocket`:
         case `pepper`: {
           let a =
               (n.path === `main`
@@ -5121,6 +5181,7 @@ var bt = [0.92, 0.84, 0.76, 0.68, 0.6],
           i = (a && e.kart.speed > 14) || o || r < t * 0.05;
           break;
         }
+        case `triple`:
         case `taffy`:
           i =
             this.racers.some(
@@ -5137,6 +5198,7 @@ var bt = [0.92, 0.84, 0.76, 0.68, 0.6],
         case `lightning`:
           i = this.ordered.indexOf(e) > 0;
           break;
+        case `swarm`:
         case `magnet`:
         case `bee`: {
           let t = this.ordered.indexOf(e),
@@ -5144,6 +5206,12 @@ var bt = [0.92, 0.84, 0.76, 0.68, 0.6],
           i = !!n && !n.finished && n.progress.u - e.progress.u < 160;
           break;
         }
+        case `shockwave`:
+          i = this.racers.some((o) => o !== e && !o.finished && o.position.distanceTo(e.position) < 14);
+          break;
+        case `frost`:
+          i = this.ordered.indexOf(e) > 1;
+          break;
       }
       i ? this.items.use(e, this.ordered) : (e.aiItemDelay = 0.3);
     }

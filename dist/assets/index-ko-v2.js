@@ -16,7 +16,7 @@ const __vite__mapDeps = (
   m = __vite__mapDeps,
   d = m.f ||
     (m.f = [
-      "./game-villages-v2.js?v=20261215-1102",
+      "./game-villages-v2.js",
       "./three.core-xXX0mxsb.js",
       "./physics--bs4eQnC.js",
       "./kartModel-v2.js",
@@ -3106,6 +3106,16 @@ var Ot = class {
     "item.pepper.desc": `A fiery burst of speed.`,
     "item.taffy.desc": `Drops a sticky blob behind you.`,
     "item.bee.desc": `Chases the racer right ahead of you.`,
+    "item.rocket": `Rocket Boost`,
+    "item.rocket.desc": `A long, very fast burst of speed.`,
+    "item.shockwave": `Shockwave Pop`,
+    "item.shockwave.desc": `Spins out every racer close to you.`,
+    "item.triple": `Triple Taffy`,
+    "item.triple.desc": `Drops three sticky blobs behind you.`,
+    "item.frost": `Frost Cloud`,
+    "item.frost.desc": `Freezes and slows every racer ahead.`,
+    "item.swarm": `Bee Swarm`,
+    "item.swarm.desc": `Two bees chase the two racers ahead.`,
     "hud.lap": `Lap`,
     "hud.time": `Time`,
     "hud.item": `Item`,
@@ -3267,6 +3277,16 @@ var Ot = class {
     "item.pepper.desc": `매콤한 부스터로 잠시 가속해요.`,
     "item.taffy.desc": `뒤에 끈적한 사탕 웅덩이를 남겨요.`,
     "item.bee.desc": `바로 앞에 있는 레이서를 쫓아가요.`,
+    "item.rocket": `로켓 부스터`,
+    "item.rocket.desc": `오래, 아주 빠르게 날아가요.`,
+    "item.shockwave": `충격파 폭죽`,
+    "item.shockwave.desc": `가까이 있는 모든 레이서를 빙글 돌려요.`,
+    "item.triple": `삼중 사탕 함정`,
+    "item.triple.desc": `뒤에 사탕 웅덩이를 세 개 깔아요.`,
+    "item.frost": `서리 구름`,
+    "item.frost.desc": `앞서가는 모든 레이서를 얼려 느리게 해요.`,
+    "item.swarm": `벌떼 소환`,
+    "item.swarm.desc": `앞의 두 레이서를 벌 두 마리가 쫓아가요.`,
     "hud.lap": `랩`,
     "hud.time": `시간`,
     "hud.item": `아이템`,
@@ -3954,8 +3974,8 @@ var U = {
       beeHoming: 22,
     },
     ai: {
-      catchUpMax: 0.14,
-      slowDownMax: 0.02,
+      catchUpMax: 0.07,
+      slowDownMax: 0.06,
       catchUpRange: 140,
       shortcutChance: [0.15, 0.35, 0.55, 0.7, 0.85],
     },
@@ -3969,7 +3989,7 @@ var U = {
     },
   };
 structuredClone(W);
-var $t = [`shield`, `pepper`, `taffy`, `bee`, `star`, `lightning`, `magnet`];
+var $t = [`shield`, `pepper`, `taffy`, `bee`, `star`, `lightning`, `magnet`, `rocket`, `shockwave`, `triple`, `frost`, `swarm`];
 function en(e) {
   let t = (e) => (e - 3) / 2;
   return {
@@ -4038,6 +4058,11 @@ function on(e, t) {
     star: 0.04 + 0.12 * n,
     lightning: e === 0 ? 0 : 0.02 + 0.1 * n,
     magnet: e === 0 ? 0 : 0.1 + 0.1 * n,
+    rocket: 0.03 + 0.14 * n,
+    shockwave: e === 0 ? 0.02 : 0.06 + 0.08 * n,
+    triple: 0.2 - 0.12 * n,
+    frost: e === 0 ? 0 : 0.03 + 0.1 * n,
+    swarm: e === 0 ? 0 : 0.02 + 0.1 * n,
   };
 }
 function sn(e, t, n) {
@@ -4075,6 +4100,11 @@ var K = `#2b1633`,
     pepper: `<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M10 40c4-3 8-3 10-1M8 48c5-1 9 0 11 2M14 31c3 0 6 2 7 4" fill="none" stroke="#ffb13b" stroke-width="4" stroke-linecap="round"/><path d="M22 44c4 10 22 12 30 1 6-8 5-22-1-28-5 7-10 11-17 13-7 2-14 5-12 14z" fill="#ff4b3a" stroke="${K}" stroke-width="4" stroke-linejoin="round"/><path d="M30 33c5-1 10-4 14-9" fill="none" stroke="#ff9a8a" stroke-width="4" stroke-linecap="round"/><path d="M50 17c1-5 4-8 8-9" fill="none" stroke="${K}" stroke-width="7" stroke-linecap="round"/><path d="M50 17c1-5 4-8 8-9" fill="none" stroke="#58d36b" stroke-width="3.5" stroke-linecap="round"/><path d="M44 19c3-3 8-4 12 0" fill="#58d36b" stroke="${K}" stroke-width="3.5" stroke-linejoin="round"/></svg>`,
     taffy: `<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M9 44c-2-9 6-14 11-14 1-9 11-15 19-11 7-5 17 1 16 10 6 3 5 12-1 15l-1 7c0 4-5 4-5 0v-4H20c-6 0-10-1-11-3z" fill="#7ef0c0" stroke="${K}" stroke-width="4" stroke-linejoin="round"/><path d="M20 38c4-7 12-6 14-1 2-6 11-8 14 0" fill="none" stroke="#ff8fc0" stroke-width="5" stroke-linecap="round"/><ellipse cx="25" cy="28" rx="4" ry="2.5" fill="#fff" opacity=".85"/></svg>`,
     bee: `<svg viewBox="0 0 64 64" aria-hidden="true"><ellipse cx="22" cy="18" rx="10" ry="7" fill="#e8fbff" stroke="${K}" stroke-width="3.5" transform="rotate(-25 22 18)"/><ellipse cx="38" cy="15" rx="10" ry="7" fill="#e8fbff" stroke="${K}" stroke-width="3.5" transform="rotate(20 38 15)"/><ellipse cx="30" cy="38" rx="20" ry="15" fill="#ffd23f" stroke="${K}" stroke-width="4"/><path d="M24 24c-4 8-4 20 0 28M36 24c-4 8-4 20 0 28" fill="none" stroke="${K}" stroke-width="6"/><circle cx="48" cy="34" r="8" fill="${K}"/><circle cx="50" cy="32" r="2.4" fill="#fff"/><path d="M9 40l-6 2 6 2" fill="${K}" stroke="${K}" stroke-width="3" stroke-linejoin="round"/><path d="M50 26c1-4 4-6 7-6" fill="none" stroke="${K}" stroke-width="3" stroke-linecap="round"/></svg>`,
+    rocket: `<svg viewBox='0 0 64 64' aria-hidden='true'><path d='M32 5c9 8 12 20 10 32H22C20 25 23 13 32 5z' fill='#ff6a5a' stroke='#2b1633' stroke-width='4' stroke-linejoin='round'/><circle cx='32' cy='24' r='5' fill='#bfeaff' stroke='#2b1633' stroke-width='3'/><path d='M22 33l-9 12 11-3zM42 33l9 12-11-3z' fill='#ffd84d' stroke='#2b1633' stroke-width='3' stroke-linejoin='round'/><path d='M26 42c0 8 3 14 6 17 3-3 6-9 6-17z' fill='#ffb13b' stroke='#2b1633' stroke-width='3' stroke-linejoin='round'/></svg>`,
+    shockwave: `<svg viewBox='0 0 64 64' aria-hidden='true'><circle cx='32' cy='32' r='27' fill='none' stroke='#8fd8ff' stroke-width='4' stroke-dasharray='9 6'/><circle cx='32' cy='32' r='18' fill='none' stroke='#ff8ec7' stroke-width='5'/><circle cx='32' cy='32' r='8' fill='#ffd84d' stroke='#2b1633' stroke-width='4'/></svg>`,
+    triple: `<svg viewBox='0 0 64 64' aria-hidden='true'><g fill='#7ef0c0' stroke='#2b1633' stroke-width='3.5'><ellipse cx='20' cy='44' rx='14' ry='9'/><ellipse cx='44' cy='44' rx='14' ry='9'/><ellipse cx='32' cy='24' rx='14' ry='9'/></g><g fill='#ff9ec4'><circle cx='24' cy='41' r='3'/><circle cx='48' cy='41' r='3'/><circle cx='36' cy='21' r='3'/></g></svg>`,
+    frost: `<svg viewBox='0 0 64 64' aria-hidden='true'><g stroke='#2b1633' stroke-width='9' stroke-linecap='round'><path d='M32 7v50M10.5 19.5l43 25M10.5 44.5l43-25'/></g><g stroke='#bfeaff' stroke-width='4.5' stroke-linecap='round'><path d='M32 7v50M10.5 19.5l43 25M10.5 44.5l43-25'/></g><circle cx='32' cy='32' r='6' fill='#fff' stroke='#2b1633' stroke-width='3'/></svg>`,
+    swarm: `<svg viewBox='0 0 64 64' aria-hidden='true'><ellipse cx='22' cy='23' rx='8' ry='5' fill='#e8fbff' stroke='#2b1633' stroke-width='3'/><ellipse cx='24' cy='38' rx='14' ry='9' fill='#ffd23f' stroke='#2b1633' stroke-width='3.5'/><path d='M19 30v16M27 30v16' stroke='#2b1633' stroke-width='3.5'/><ellipse cx='46' cy='18' rx='6' ry='4' fill='#e8fbff' stroke='#2b1633' stroke-width='2.5'/><ellipse cx='47' cy='28' rx='10' ry='6.5' fill='#ffd23f' stroke='#2b1633' stroke-width='3'/><path d='M43 23v10M50 23v10' stroke='#2b1633' stroke-width='3'/></svg>`,
   };
 function q(e, t = !1) {
   return `<kbd class="cap${t ? ` wide` : ``}">${e}</kbd>`;
@@ -4845,10 +4875,10 @@ var J = {
           )
           .join(``);
       ((n.innerHTML = `
-      <div class="podium">${[2, 1, 3].map((k) => { const w = e.rows.find((x) => x.place === k); return w ? `<div class="pd pd${k}${w.me ? ` me` : ``}">${k === 1 ? `<i>👑</i>` : ``}${this.avatar(w.character)}<small>${Z(w.me ? this.save.data.playerName : this.t(`char.${w.character}.name`))}</small><div class="pd-block">${k}</div></div>` : ``; }).join(``)}</div>
       <div class="panel res-main place-${Math.min(4, e.place)}">
         <div class="res-badge"><b>${e.place}</b><span>${Z(this.i18n.locale === `en` ? un(e.place) : ``)}</span></div>
         <h2 class="res-head">${Z(t)}</h2>
+        <div class="podium">${[2, 1, 3].map((k) => { const w = e.rows.find((x) => x.place === k); return w ? `<div class="pd pd${k}${w.me ? ` me` : ``}">${k === 1 ? `<i>👑</i>` : ``}${this.avatar(w.character)}<small>${Z(w.me ? this.save.data.playerName : this.t(`char.${w.character}.name`))}</small><div class="pd-block">${k}</div></div>` : ``; }).join(``)}</div>
         <div class="res-stats"><div><span>${Z(this.t(`results.time`))}</span><b class="mono">${G(e.time)}</b></div><div><span>${Z(this.t(`results.bestLap`))}</span><b class="mono">${e.bestLap ? G(e.bestLap) : `—`}</b></div></div>
         ${this.lastReward ? `<div class="res-coins"><div class="res-coins-top">${Y.coin}<strong>+${this.lastReward.totalCoins} ${Z(this.t(`results.coinsEarned`))}</strong></div><div class="res-coins-break"><span>${Z(this.t(`results.placeCoins`))} +${this.lastReward.placeCoins}</span><span>${Z(this.t(`results.trackCoins`))} +${this.lastReward.bonusCoins}</span><span>${Z(this.t(`results.totalCoins`))} ${this.lastReward.balance.toLocaleString()}</span></div></div>` : ``}
         <div class="res-save" data-save>
@@ -5515,6 +5545,9 @@ var gn = class {
         case `player.pose`:
           this.emit(`pose`, t.playerId, t.pose);
           break;
+        case `item.use`:
+          this.emit(`item`, t.playerId, t.kind, t.targets);
+          break;
         case `race.results`:
           this.emit(`results`, t.players);
           break;
@@ -5547,12 +5580,17 @@ var gn = class {
     }
     sendPose(e) {
       let t = performance.now();
-      t - this.lastPoseAt < 80 ||
+      t - this.lastPoseAt < 50 ||
         ((this.lastPoseAt = t),
         this.send({ type: `player.pose`, ...e, seq: Math.floor(t) }));
     }
+    sendItem(kind, targets) {
+      this.send({ type: `item.use`, kind, targets });
+    }
     sendProgress(e) {
-      this.send({ type: `player.progress`, progress: e });
+      let t = performance.now();
+      t - (this.lastProgressAt || 0) < 250 ||
+        ((this.lastProgressAt = t), this.send({ type: `player.progress`, progress: e }));
     }
     close() {
       (this.socket?.close(), (this.socket = void 0));
@@ -5741,7 +5779,8 @@ async function bn() {
       if (m) { l?.pause(); S.show(`lobby`); }
       lobby.error(`서버 연결이 끊겼어요. 뒤로 나가 새 방을 만들어 주세요.`);
     }),
-    c.on(`pose`, (e, t) => { if (m) l?.applyRemotePose(e,t); }));
+    c.on(`pose`, (e, t) => { if (m) l?.applyRemotePose(e,t); }),
+    c.on(`item`, (pid, kind, ids) => { if (m) l?.applyRemoteItem(pid, kind, ids, c.playerId); }));
   let x = () => {
       l?.mode === `playing` && (l.pause(), S.show(`pause`));
     },
@@ -5815,7 +5854,7 @@ async function bn() {
   ] = await Promise.all([
     C(
       $(
-        () => import(`./game-villages-v2.js?v=20261215-1102`),
+        () => import(`./game-villages-v2.js`),
         __vite__mapDeps([0, 1, 2, 3]),
         import.meta.url,
       ),
@@ -5878,6 +5917,7 @@ async function bn() {
       le,
     )),
     l.setLoadout({ kart: n.data.equippedKart, accessory: n.data.equippedAccessory, hairColor: n.data.equippedHairColor, outfitColor: n.data.equippedOutfitColor }),
+    (l.netUse = (k, t) => { m && c.sendItem(k, t); }),
     g && l.syncOnlinePlayers(g.players, c.playerId),
     _(n.data),
     S.setTrackOutline(l.track.outline(4)));

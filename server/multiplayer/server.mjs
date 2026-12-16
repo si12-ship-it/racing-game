@@ -20,6 +20,7 @@ const MAPS = [
   { id: 'cloud', name: '구름마을' },
 ]
 const MAP_IDS = new Set(MAPS.map(map => map.id))
+const ITEM_KINDS = new Set(['shield', 'pepper', 'taffy', 'bee', 'star', 'lightning', 'magnet', 'rocket', 'shockwave', 'triple', 'frost', 'swarm'])
 const PROJECT_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const STATIC_ROOT = path.join(PROJECT_ROOT, 'dist')
 const CONTENT_TYPES = {
@@ -180,20 +181,24 @@ function handleMessage(socket, message) {
   if (type === 'player.pose') {
     const seq = clampInt(message.seq, -1, 0, 2_147_483_647)
     if (seq <= player.pose.seq) return
-    const now = Date.now(); const dt = Math.max(0.016, (now - (player.lastPoseAt || now)) / 1000)
+    const now = Date.now()
     const pose = { x: clamp(message.x, -2000, 2000), z: clamp(message.z, -2000, 2000), vx: clamp(message.vx, -80, 80), vz: clamp(message.vz, -80, 80), heading: clamp(message.heading, -Math.PI * 4, Math.PI * 4), seq }
-    const jump = Math.hypot(pose.x - player.pose.x, pose.z - player.pose.z)
-    if (player.lastPoseAt && jump > Math.max(30, 80 * dt)) return sendError(socket, 'POSE_REJECTED', '허용된 이동 범위를 벗어났습니다')
+    // 리스폰/점프대 등 순간이동도 정상 상황이므로 거부하지 않는다 (거부하면 상대 화면에서 차가 멈췄다가 튀어 끊겨 보임)
     player.pose = pose; player.lastPoseAt = now
-    return broadcast(room, { type: 'player.pose', playerId: player.id, pose }, socket)
+    return broadcast(room, { type: 'player.pose', playerId: player.id, pose, serverTime: now }, socket)
   }
   if (type === 'player.progress') {
     if (room.phase !== 'racing') return
     const progress = clamp(message.progress, 0, 1)
-    if (progress + 0.02 < player.progress) return sendError(socket, 'PROGRESS_REJECTED', '경주 진행도를 이전보다 낮출 수 없습니다')
+    if (progress + 0.02 < player.progress) return
     player.progress = Math.max(player.progress, progress)
     if (player.progress >= 1 && !player.finishedAt) { player.finishedAt = Date.now(); broadcast(room, { type: 'race.finished', playerId: player.id, finishedAt: player.finishedAt }) }
     return
+  }
+  if (type === 'item.use') {
+    if (room.phase !== 'racing' || !ITEM_KINDS.has(message.kind)) return
+    const targets = (Array.isArray(message.targets) ? message.targets : []).filter(id => typeof id === 'string' && id !== player.id && room.players.has(id)).slice(0, 8)
+    return broadcast(room, { type: 'item.use', playerId: player.id, kind: message.kind, targets, serverTime: Date.now() }, socket)
   }
   if (type === 'room.state') return json(socket, { type: 'room.snapshot', room: publicRoom(room) })
   sendError(socket, 'UNKNOWN_MESSAGE', '알 수 없는 메시지 유형입니다')
@@ -211,9 +216,21 @@ function tick() {
     ensureHost(room)
     if (room.phase === 'countdown' && now >= room.phaseEndsAt) { room.phase = 'racing'; room.phaseEndsAt = now + RACE_LIMIT_MS; broadcast(room, { type: 'race.start', startedAt: now, endsAt: room.phaseEndsAt }); sendRoom(room) }
     else if (room.phase === 'racing' && (now >= room.phaseEndsAt || [...room.players.values()].filter(p => p.finishedAt).length === [...room.players.values()].filter(p => p.socket).length)) { room.phase = 'finished'; room.phaseEndsAt = now; broadcast(room, { type: 'race.results', players: [...room.players.values()].sort((a, b) => (b.progress - a.progress) || ((a.finishedAt || Infinity) - (b.finishedAt || Infinity))).map(publicPlayer) }); sendRoom(room) }
-    for (const player of room.players.values()) if (player.socket && player.socket.readyState === WebSocket.OPEN) json(player.socket, { type: 'room.snapshot', room: publicRoom(room), serverTime: now })
+    // 레이스 중에는 위치가 player.pose 메시지로 따로 전달되므로 전체 스냅샷은 2Hz로 줄이고, 직렬화는 한 번만 한다
+    const snapshotEvery = room.phase === 'racing' ? 500 : 100
+    if (now - (room.lastSnapshotAt || 0) >= snapshotEvery) {
+      room.lastSnapshotAt = now
+      const payload = JSON.stringify({ type: 'room.snapshot', room: publicRoom(room), serverTime: now })
+      for (const player of room.players.values()) if (player.socket && player.socket.readyState === WebSocket.OPEN) player.socket.send(payload)
+    }
     if (!room.players.size || now - room.lastActivity > ROOM_TTL_MS) rooms.delete(room.code)
   }
+}
+function cacheControlFor(file) {
+  const base = path.basename(file)
+  if (/-[A-Za-z0-9_-]{8}\.(js|css|png)$/.test(base)) return 'public, max-age=31536000, immutable'
+  if (/\.(js|css|html|json)$/.test(base)) return 'no-cache'
+  return 'public, max-age=86400'
 }
 async function serveGame(req, res) {
   if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405); return res.end() }
@@ -223,17 +240,21 @@ async function serveGame(req, res) {
   const candidate = path.resolve(STATIC_ROOT, requested)
   if (candidate !== STATIC_ROOT && !candidate.startsWith(`${STATIC_ROOT}${path.sep}`)) { res.writeHead(400); return res.end('잘못된 요청입니다') }
   let filePath = candidate
+  let details = null
   try {
-    const details = await stat(filePath)
+    details = await stat(filePath)
     if (!details.isFile()) throw new Error('not a file')
   } catch {
     if (path.extname(requested)) { res.writeHead(404); return res.end('파일을 찾을 수 없습니다') }
     filePath = path.join(STATIC_ROOT, 'index.html')
+    details = await stat(filePath).catch(() => null)
   }
   try {
+    const etag = details ? `W/"${details.size}-${Math.floor(details.mtimeMs)}"` : null
+    if (etag && req.headers['if-none-match'] === etag) { res.writeHead(304, { etag, 'cache-control': cacheControlFor(filePath) }); return res.end() }
     const body = await readFile(filePath)
     const contentType = CONTENT_TYPES[path.extname(filePath).toLowerCase()] || 'application/octet-stream'
-    res.writeHead(200, { 'content-type': contentType, 'cache-control': path.basename(filePath) === 'index.html' ? 'no-cache' : 'public, max-age=31536000, immutable' })
+    res.writeHead(200, { 'content-type': contentType, 'cache-control': cacheControlFor(filePath), ...(etag ? { etag } : {}) })
     return res.end(req.method === 'HEAD' ? undefined : body)
   } catch { res.writeHead(500); return res.end('게임 파일을 불러올 수 없습니다') }
 }
@@ -242,7 +263,7 @@ const httpServer = http.createServer(async (req, res) => {
   if (req.method === 'GET' && pathname === '/health') { res.writeHead(200, { 'content-type': 'application/json' }); return res.end(JSON.stringify({ ok: true, protocol: PROTOCOL, rooms: rooms.size })) }
   return serveGame(req, res)
 })
-const wss = new WebSocketServer({ noServer: true, maxPayload: 16_384 })
+const wss = new WebSocketServer({ noServer: true, maxPayload: 16_384, perMessageDeflate: false })
 httpServer.on('upgrade', (req, socket, head) => {
   const origin = req.headers.origin
   if (ALLOWED_ORIGINS.size && (!origin || !ALLOWED_ORIGINS.has(origin))) { socket.write('HTTP/1.1 403 Forbidden\r\n\r\n'); return socket.destroy() }
