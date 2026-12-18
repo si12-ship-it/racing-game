@@ -355,6 +355,31 @@ test('a newly connected player becomes host when all retained seats are offline'
   await newcomer.close()
 })
 
+test('finish place follows the server-accepted finish order for every player', { timeout: 10_000 }, async () => {
+  const host = await create('먼저 도착')
+  const guest = await join(host, '나중 도착')
+  await host.vote('autumn')
+  await guest.vote('autumn')
+  await host.start()
+  const hostAfter = host.messages.length
+  const guestAfter = guest.messages.length
+  await host.waitFor(message => message.type === 'race.start', { after: hostAfter, timeout: 5_500 })
+  await guest.waitFor(message => message.type === 'race.start', { after: guestAfter, timeout: 5_500 })
+
+  let after = guest.send({ type: 'player.progress', progress: 1 })
+  const guestFinished = await guest.waitFor(message => message.type === 'race.finished' && message.playerId === guest.info.playerId, { after })
+  assert.equal(guestFinished.finishPlace, 1)
+
+  after = host.send({ type: 'player.progress', progress: 1 })
+  const hostFinished = await host.waitFor(message => message.type === 'race.finished' && message.playerId === host.info.playerId, { after })
+  assert.equal(hostFinished.finishPlace, 2)
+
+  const room = await host.state()
+  assert.equal(room.players.find(player => player.id === guest.info.playerId).finishPlace, 1)
+  assert.equal(room.players.find(player => player.id === host.info.playerId).finishPlace, 2)
+  await closeAll(host, guest)
+})
+
 test('expired seats lose retained votes and a stale resume token creates a fresh seat', { timeout: 16_000 }, async () => {
   const host = await create()
   const guest = await join(host)

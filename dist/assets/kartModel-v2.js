@@ -236,6 +236,9 @@ function buildDriver(char, accessory = "none", style = {}) {
     sloth: { fur: "#8f6b59", muzzle: "#dcb99b", belly: "#f4e2c7", shirt: "#6fc978", shoe: "#4cae68", accent: "#5a9a55" },
     redpanda: { fur: "#d66d55", muzzle: "#fff0d6", belly: "#ffe6d2", shirt: "#f19bd2", shoe: "#dc6fb4", accent: "#ef75c7" },
     bunny: { fur: "#f2eee7", muzzle: "#fffdf6", belly: "#fffaf0", shirt: "#ef923c", shoe: "#df742f", accent: "#e47731" },
+    dog: { fur: "#d9a066", muzzle: "#f7e1c1", belly: "#fff1d9", shirt: "#5aa9ff", shoe: "#3f83d6", accent: "#8a5a33" },
+    cat: { fur: "#8d93a3", muzzle: "#eef0f5", belly: "#f4f5f9", shirt: "#ffd24d", shoe: "#e0aa2c", accent: "#4a4f5e" },
+    pig: { fur: "#ffb3c7", muzzle: "#ff9dbb", belly: "#ffe4ec", shirt: "#7fd6a8", shoe: "#4fb386", accent: "#ff7fa6" },
     frog: { fur: "#71c96b", muzzle: "#b8ed9b", belly: "#e4f7a9", shirt: "#f1d65b", shoe: "#d7ad38", accent: "#f2cf45" },
   })[cid] || { fur: "#9cb9d6", muzzle: "#eff7ff", belly: "#ffffff", shirt: "#6ca9e8", shoe: "#4e82c4", accent: "#4d7ff2" };
   if (style.hairColor && STYLE_HAIR[style.hairColor]) cfg.accent = STYLE_HAIR[style.hairColor];
@@ -272,6 +275,25 @@ function buildDriver(char, accessory = "none", style = {}) {
     for (const x of [-0.2, 0.2]) face.add(SPH(0.17, 2), cfg.fur, [x, 0.63, 0.01], [0.08, 0, x * 0.18], [0.72, 1.9, 0.62]);
   } else if (cid === "frog") {
     for (const x of [-0.25, 0.25]) { face.add(SPH(0.2, 2), cfg.fur, [x, 0.48, 0.02], [0, 0, 0], [1, 0.9, 0.84]); gloss.add(SPH(0.052, 2), INK, [x, 0.53, 0.2], [0, 0, 0], [0.8, 1.0, 0.5]); }
+  } else if (cid === "dog") {
+    // Floppy dog ears hanging down the sides of the head.
+    for (const x of [-1, 1]) {
+      face.add(SPH(0.2, 2), cfg.accent, [x * 0.5, 0.18, 0.0], [0, 0, x * 0.28], [0.55, 1.45, 0.72]);
+      face.add(SPH(0.07, 2), "#ffd1dc", [x * 0.22, -0.2, 0.5], [0, 0, 0], [1, 0.4, 0.3]);
+    }
+    face.add(SPH(0.09, 2), "#ff8fa8", [0, -0.27, 0.5], [0.2, 0, 0], [1, 0.8, 0.4]);
+  } else if (cid === "cat") {
+    // Pointed cat ears with pink inner ear + whiskers.
+    for (const x of [-1, 1]) {
+      face.add(CONE(0.19, 0.4, 4), cfg.fur, [x * 0.34, 0.54, 0.0], [0, Math.PI / 4, -x * 0.22]);
+      face.add(CONE(0.1, 0.24, 4), "#ffb3c7", [x * 0.34, 0.5, 0.1], [0, Math.PI / 4, -x * 0.22]);
+      for (const dy of [-0.03, 0.05]) face.add(BOX(0.34, 0.016, 0.016), "#ffffff", [x * 0.42, -0.08 + dy, 0.5], [0, 0, x * dy * 2.2]);
+    }
+  } else if (cid === "pig") {
+    // Small folded pig ears and a big round snout.
+    for (const x of [-1, 1]) face.add(SPH(0.2, 2), cfg.fur, [x * 0.36, 0.42, 0.04], [0.5, 0, x * 0.55], [0.9, 0.9, 0.38]);
+    face.add(SPH(0.2, 2), "#ff8fb0", [0, -0.1, 0.55], [0, 0, 0], [1.2, 0.9, 0.55]);
+    for (const x of [-1, 1]) gloss.add(SPH(0.032, 1), "#b83e68", [x * 0.07, -0.1, 0.65], [0, 0, 0], [0.8, 1.3, 0.5]);
   } else {
     for (const x of [-0.3, 0.3]) {
       const ear = cid === "hedgehog" ? 0.16 : 0.2;
@@ -296,7 +318,7 @@ function buildDriver(char, accessory = "none", style = {}) {
   head.add(gloss.mesh(GLOSS));
   driver.add(head);
   const tailParts = new Parts();
-  const tailScale = cid === "redpanda" ? [0.28, 0.34, 0.5] : cid === "bunny" ? [0.23, 0.23, 0.23] : [0.3, 0.3, 0.38];
+  const tailScale = cid === "redpanda" ? [0.28, 0.34, 0.5] : cid === "bunny" ? [0.23, 0.23, 0.23] : cid === "cat" ? [0.15, 0.15, 0.6] : cid === "dog" ? [0.18, 0.18, 0.46] : cid === "pig" ? [0.14, 0.14, 0.14] : [0.3, 0.3, 0.38];
   tailParts.add(SPH(tailScale[0], 2), cid === "frog" ? cfg.fur : cfg.accent, [0, 1.0, 0.66], [0, 0, 0], tailScale);
   driver.add(tailParts.mesh(PLUSH));
   return { driver, head, tail: driver.children.at(-1), spinner, haloMesh };
@@ -507,6 +529,21 @@ function buildChassisParts(char, kartId) {
     case "frog":
       g.add(SPH(0.6, 2), "#78cc62", [0, 0.55, 1.08], [0, 0, 0], [1.05, 0.36, 1.0]);
       g.add(CONE(0.12, 0.28, 8), GOLD, [0, 0.86, 1.06]);
+      break;
+    case "dog":
+      g.add(SPH(0.56, 2), primary, [0, 0.57, 1.07], [0, 0, 0], [1, 0.5, 1.05]);
+      g.add(SPH(0.17, 2), "#3a2434", [0, 0.68, 1.52], [0, 0, 0], [1.1, 0.7, 0.6]);
+      g.add(BOX(0.5, 0.07, 0.07), CREAM, [0, 0.62, 0.84]);
+      break;
+    case "cat":
+      g.add(SPH(0.56, 2), primary, [0, 0.57, 1.08], [0, 0, 0], [1, 0.5, 1.05]);
+      for (const s of [-1, 1]) g.add(CONE(0.12, 0.3, 4), accent, [s * 0.3, 0.84, 1.0], [0, Math.PI / 4, 0]);
+      g.add(SPH(0.1, 2), "#ffb3c7", [0, 0.66, 1.52], [0, 0, 0], [1, 0.6, 0.6]);
+      break;
+    case "pig":
+      g.add(SPH(0.58, 2), primary, [0, 0.56, 1.08], [0, 0, 0], [1.05, 0.5, 1.08]);
+      g.add(CYL(0.2, 0.2, 0.1, 12), "#ff93b3", [0, 0.62, 1.56], [Math.PI / 2, 0, 0]);
+      for (const s of [-1, 1]) g.add(SPH(0.035, 1), "#b83e68", [s * 0.07, 0.62, 1.62], [0, 0, 0], [0.8, 1.4, 0.6]);
       break;
   }
 

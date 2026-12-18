@@ -81,7 +81,7 @@ function publicPlayer(player) {
     id: player.id, seat: player.seat, name: player.name, character: player.character,
     kart: player.kart, accessory: player.accessory,
     connected: isConnected(player), pose: player.pose, progress: player.progress,
-    finishedAt: player.finishedAt, mapVote: player.mapVote,
+    finishedAt: player.finishedAt, finishPlace: player.finishPlace, mapVote: player.mapVote,
   }
 }
 function publicRoom(room) {
@@ -110,7 +110,7 @@ function addPlayer(room, data, socket) {
     id: randomUUID(), seat: chosen, name: cleanName(data.name), character: cleanCharacter(data.character),
     kart: cleanCosmetic(data.kart, 'default'), accessory: cleanCosmetic(data.accessory, 'none'),
     socket, resumeToken: token(), disconnectedAt: 0, lastSeen: Date.now(), lastPoseAt: 0,
-    pose: { x: 0, z: 0, vx: 0, vz: 0, heading: 0, seq: 0 }, progress: 0, finishedAt: null, mapVote: null,
+    pose: { x: 0, z: 0, vx: 0, vz: 0, heading: 0, seq: 0 }, progress: 0, finishedAt: null, finishPlace: null, mapVote: null,
     input: { throttle: 0, steer: 0, brake: false, drift: false, item: false },
   }
   room.players.set(player.id, player)
@@ -192,7 +192,7 @@ function handleMessage(socket, message) {
     const progress = clamp(message.progress, 0, 1)
     if (progress + 0.02 < player.progress) return
     player.progress = Math.max(player.progress, progress)
-    if (player.progress >= 1 && !player.finishedAt) { player.finishedAt = Date.now(); broadcast(room, { type: 'race.finished', playerId: player.id, finishedAt: player.finishedAt }) }
+    if (player.progress >= 1 && !player.finishedAt) { player.finishedAt = Date.now(); player.finishPlace = [...room.players.values()].filter(member => member.finishedAt).length; broadcast(room, { type: 'race.finished', playerId: player.id, finishedAt: player.finishedAt, finishPlace: player.finishPlace }) }
     return
   }
   if (type === 'item.use') {
@@ -215,7 +215,7 @@ function tick() {
     for (const [id, player] of room.players) if (!player.socket && player.disconnectedAt && now - player.disconnectedAt > RECONNECT_GRACE_MS) room.players.delete(id)
     ensureHost(room)
     if (room.phase === 'countdown' && now >= room.phaseEndsAt) { room.phase = 'racing'; room.phaseEndsAt = now + RACE_LIMIT_MS; broadcast(room, { type: 'race.start', startedAt: now, endsAt: room.phaseEndsAt }); sendRoom(room) }
-    else if (room.phase === 'racing' && (now >= room.phaseEndsAt || [...room.players.values()].filter(p => p.finishedAt).length === [...room.players.values()].filter(p => p.socket).length)) { room.phase = 'finished'; room.phaseEndsAt = now; broadcast(room, { type: 'race.results', players: [...room.players.values()].sort((a, b) => (b.progress - a.progress) || ((a.finishedAt || Infinity) - (b.finishedAt || Infinity))).map(publicPlayer) }); sendRoom(room) }
+    else if (room.phase === 'racing' && (now >= room.phaseEndsAt || [...room.players.values()].filter(p => p.finishedAt).length === [...room.players.values()].filter(p => p.socket).length)) { room.phase = 'finished'; room.phaseEndsAt = now; broadcast(room, { type: 'race.results', players: [...room.players.values()].sort((a, b) => (a.finishPlace ?? Infinity) - (b.finishPlace ?? Infinity) || (b.progress - a.progress) || ((a.finishedAt || Infinity) - (b.finishedAt || Infinity))).map(publicPlayer) }); sendRoom(room) }
     // 레이스 중에는 위치가 player.pose 메시지로 따로 전달되므로 전체 스냅샷은 2Hz로 줄이고, 직렬화는 한 번만 한다
     const snapshotEvery = room.phase === 'racing' ? 500 : 100
     if (now - (room.lastSnapshotAt || 0) >= snapshotEvery) {

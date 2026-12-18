@@ -537,3 +537,10 @@
 .pd2{animation-delay:.3s}.pd2 .pd-block{height:56px;background:#dfe6f2}
 .pd3 .pd-block{height:42px;background:#f0b27a}
 @keyframes pdUp{from{opacity:0;transform:translateY(30px)}}
+
+/* 캐릭터 능력 카드: 이름은 한 줄, 설명은 아래로 */
+.ability-card { flex-wrap: wrap; }
+.ability-card span { white-space: nowrap; }
+.ability-card b { white-space: nowrap; }
+.ability-card small { margin-left: 0; flex-basis: 100%; line-height: 1.35; }
+@media (max-width: 720px) { .ability-card small { display: block; } }

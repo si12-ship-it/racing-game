@@ -2882,6 +2882,7 @@ var Ot = class {
         o.connect(s).connect(c).connect(e),
         o.start(t, Math.random() * 0.5),
         o.stop(t + n + 0.02));
+      return o;
     }
   },
   At = class {
@@ -2956,6 +2957,7 @@ var Ot = class {
   },
   jt = class {
     audio;
+    activeNodes = new Set();
     timer = 0;
     stepIndex = 0;
     nextTime = 0;
@@ -2998,7 +3000,16 @@ var Ot = class {
       ((this.song = void 0), clearTimeout(this.timer));
       let e = this.audio.ctx;
       (this.bus.gain.cancelScheduledValues(e.currentTime),
-        this.bus.gain.setTargetAtTime(1e-4, e.currentTime, 0.1));
+        this.bus.gain.setTargetAtTime(1e-4, e.currentTime, 0.015));
+      for (let node of this.activeNodes) {
+        try { node.stop(e.currentTime + 0.01); } catch {}
+      }
+      this.activeNodes.clear();
+    }
+    trackNode(node) {
+      this.activeNodes.add(node);
+      node.addEventListener(`ended`, () => this.activeNodes.delete(node), { once: !0 });
+      return node;
     }
     voices() {
       let e = this.audio.ctx,
@@ -3018,7 +3029,7 @@ var Ot = class {
             d.gain.exponentialRampToValueAtTime(s * 0.6, i + a * 0.5),
             d.gain.exponentialRampToValueAtTime(1e-4, i + a),
             l.connect(u).connect(d).connect(t),
-            l.start(i),
+            this.trackNode(l).start(i),
             l.stop(i + a + 0.05));
         },
         kick: (n, r = 0.7) => {
@@ -3029,11 +3040,11 @@ var Ot = class {
             a.gain.setValueAtTime(r, n),
             a.gain.exponentialRampToValueAtTime(1e-4, n + 0.2),
             i.connect(a).connect(t),
-            i.start(n),
+            this.trackNode(i).start(n),
             i.stop(n + 0.25));
         },
         snare: (n, r = 0.35) => {
-          this.audio.noiseAt(t, n, 0.16, r, `bandpass`, 1800);
+          this.trackNode(this.audio.noiseAt(t, n, 0.16, r, `bandpass`, 1800));
           let i = e.createOscillator(),
             a = e.createGain();
           ((i.type = `triangle`),
@@ -3042,7 +3053,7 @@ var Ot = class {
             a.gain.setValueAtTime(r * 0.6, n),
             a.gain.exponentialRampToValueAtTime(1e-4, n + 0.1),
             i.connect(a).connect(t),
-            i.start(n),
+            this.trackNode(i).start(n),
             i.stop(n + 0.12));
         },
         hat: (e, n = 0.12, r = !1) =>
@@ -3089,6 +3100,15 @@ var Ot = class {
     "char.bunny.name": `Hopper`,
     "char.bunny.species": `Bunny`,
     "char.bunny.blurb": `Explodes off the line and bounces back from every bump.`,
+    "char.dog.name": `Bark`,
+    "char.dog.species": `Puppy`,
+    "char.dog.blurb": `Loyal and loud. One big bark leaves rivals dizzy.`,
+    "char.cat.name": `Mimi`,
+    "char.cat.species": `Cat`,
+    "char.cat.blurb": `Stalks quietly, then pounces on whoever is ahead.`,
+    "char.pig.name": `Oink`,
+    "char.pig.species": `Piglet`,
+    "char.pig.blurb": `Round and heavy, but it can take to the sky.`,
     "char.frog.name": `Pip`,
     "char.frog.species": `Frog`,
     "char.frog.blurb": `Steady, sturdy and very hard to shove around.`,
@@ -3116,6 +3136,20 @@ var Ot = class {
     "item.frost.desc": `Freezes and slows every racer ahead.`,
     "item.swarm": `Bee Swarm`,
     "item.swarm.desc": `Two bees chase the two racers ahead.`,
+    "item.dizzy": `Dizzy Candy`,
+    "item.dizzy.desc": `Scrambles the steering of every racer ahead for 2.5 seconds.`,
+    "item.spring": `Spring Jump`,
+    "item.spring.desc": `Bounce high into the air and clear obstacles.`,
+    "item.feather": `Sky Feather`,
+    "item.feather.desc": `Grow wings and fly for 3 seconds.`,
+    "item.potion": `Tiny Potion`,
+    "item.potion.desc": `Shrink for 4 seconds and slip between racers.`,
+    "item.giant": `Giant Mushroom`,
+    "item.giant.desc": `Grow huge and unstoppable for 4 seconds.`,
+    "item.rain": `Rain Cloud`,
+    "item.rain.desc": `Everyone except you slows down for 3 seconds.`,
+    "item.lucky": `Lucky Gift`,
+    "item.lucky.desc": `A surprise item that is used right away.`,
     "hud.lap": `Lap`,
     "hud.time": `Time`,
     "hud.item": `Item`,
@@ -3260,6 +3294,15 @@ var Ot = class {
     "char.bunny.name": `토리`,
     "char.bunny.species": `토끼`,
     "char.bunny.blurb": `긴 귀와 작은 날개를 단 하늘 우체부. 설레는 소식을 가장 먼저 배달해요.`,
+    "char.dog.name": `몽이`,
+    "char.dog.species": `강아지`,
+    "char.dog.blurb": `꼬리를 붕붕 흔들며 달리는 씩씩한 강아지. 우렁찬 한 번의 짖음으로 상대를 어지럽혀요!`,
+    "char.cat.name": `나비`,
+    "char.cat.species": `고양이`,
+    "char.cat.blurb": `살금살금 뒤를 쫓다가 번개처럼 덮치는 사냥꾼. 앞서가는 레이서는 조심하세요!`,
+    "char.pig.name": `꿀꿀이`,
+    "char.pig.species": `돼지`,
+    "char.pig.blurb": `통통한 몸에 숨겨둔 작은 날개! 마음먹으면 하늘도 훨훨 날아요.`,
     "char.frog.name": `개굴왕`,
     "char.frog.species": `개구리`,
     "char.frog.blurb": `황금 왕관과 노란 우비를 챙긴 연못의 왕. 어떤 길에서도 당당하게 전진해요!`,
@@ -3287,6 +3330,20 @@ var Ot = class {
     "item.frost.desc": `앞서가는 모든 레이서를 얼려 느리게 해요.`,
     "item.swarm": `벌떼 소환`,
     "item.swarm.desc": `앞의 두 레이서를 벌 두 마리가 쫓아가요.`,
+    "item.dizzy": `어지럼 사탕`,
+    "item.dizzy.desc": `앞서가는 모든 레이서의 조작이 2.5초간 뒤죽박죽이 돼요.`,
+    "item.spring": `스프링 점프`,
+    "item.spring.desc": `높이 튀어 올라 장애물을 훌쩍 넘어요.`,
+    "item.feather": `하늘 깃털`,
+    "item.feather.desc": `3초 동안 날개를 달고 하늘을 날아요.`,
+    "item.potion": `꼬마 물약`,
+    "item.potion.desc": `4초간 작아져서 레이서들 사이를 쏙 빠져나가요.`,
+    "item.giant": `거대 버섯`,
+    "item.giant.desc": `4초간 거대해져서 상대를 밀어내고 무적이 돼요.`,
+    "item.rain": `소나기 구름`,
+    "item.rain.desc": `나를 뺀 모든 레이서가 3초간 느려져요.`,
+    "item.lucky": `럭키 선물`,
+    "item.lucky.desc": `무엇이 나올지 몰라요! 바로 사용돼요.`,
     "hud.lap": `랩`,
     "hud.time": `시간`,
     "hud.item": `아이템`,
@@ -3854,8 +3911,52 @@ var Xt = class {
   Qt = Ae({ ROSTER: () => V, characterById: () => H }),
   V = [
     {
+      id: `bunny`,
+      ability: { ko: `폭풍 질주`, en: `Rabbit Sprint`, color: `#74d6ff`, desc: { ko: `3초 동안 아주 빠르게 달려요`, en: `Sprint at top speed for 3 seconds` } },
+      stats: { speed: 3, accel: 5, handling: 4, weight: 2 },
+      fur: `#f7f1f5`,
+      furDark: `#d9c6d3`,
+      belly: `#ffd6e6`,
+      kart: `#6ec8ff`,
+      kartAccent: `#ff8fc7`,
+      ui: `#6ec8ff`,
+    },
+    {
+      id: `dog`,
+      ability: { ko: `우렁찬 짖기`, en: `Loud Bark`, color: `#ffd45c`, desc: { ko: `짖어서 다른 레이서를 2초간 혼란에 빠뜨려요`, en: `Bark to confuse rival racers for 2 seconds` } },
+      stats: { speed: 3, accel: 3, handling: 4, weight: 3 },
+      fur: `#d9a066`,
+      furDark: `#9a6535`,
+      belly: `#fff1d9`,
+      kart: `#4f9bff`,
+      kartAccent: `#fff1a8`,
+      ui: `#4f9bff`,
+    },
+    {
+      id: `cat`,
+      ability: { ko: `냥 덮치기`, en: `Cat Pounce`, color: `#a98cff`, desc: { ko: `앞에 있는 레이서에게 뛰어올라 붙잡아요`, en: `Leap onto the racer ahead and catch them` } },
+      stats: { speed: 4, accel: 3, handling: 4, weight: 2 },
+      fur: `#8a90a0`,
+      furDark: `#555b6b`,
+      belly: `#eef0f5`,
+      kart: `#b58cff`,
+      kartAccent: `#ffe066`,
+      ui: `#a98cff`,
+    },
+    {
+      id: `frog`,
+      ability: { ko: `대점프`, en: `Mega Leap`, color: `#8be06e`, desc: { ko: `아주 높이 점프해서 장애물을 훌쩍 넘어요`, en: `Jump very high and clear obstacles` } },
+      stats: { speed: 3, accel: 3, handling: 3, weight: 4 },
+      fur: `#6fcf5a`,
+      furDark: `#3c8f3a`,
+      belly: `#f4f19a`,
+      kart: `#ff7a45`,
+      kartAccent: `#7ef0ff`,
+      ui: `#8be06e`,
+    },
+    {
       id: `hamster`,
-      ability: { ko: `간식 대시`, en: `Snack Dash`, color: `#ffb347` },
+      ability: { ko: `꼬마 변신`, en: `Tiny Mode`, color: `#ffb347`, desc: { ko: `작아져서 레이서들 틈으로 쏙 지나가요`, en: `Shrink and slip between other racers` } },
       stats: { speed: 3, accel: 4, handling: 3, weight: 3 },
       fur: `#f5a54a`,
       furDark: `#c9772e`,
@@ -3865,63 +3966,19 @@ var Xt = class {
       ui: `#ff7aa2`,
     },
     {
-      id: `hedgehog`,
-      ability: { ko: `가시 가드`, en: `Spike Guard`, color: `#59dfbd` },
-      stats: { speed: 3, accel: 3, handling: 5, weight: 2 },
-      fur: `#a5714d`,
-      furDark: `#5b3a2a`,
-      belly: `#f7dcb8`,
-      kart: `#3fc4a8`,
+      id: `pig`,
+      ability: { ko: `하늘 날기`, en: `Sky Flight`, color: `#ff9ec4`, desc: { ko: `3초 동안 하늘을 훨훨 날아요`, en: `Fly through the sky for 3 seconds` } },
+      stats: { speed: 3, accel: 2, handling: 2, weight: 5 },
+      fur: `#ffb3c7`,
+      furDark: `#e07f9f`,
+      belly: `#ffe4ec`,
+      kart: `#5fcf9a`,
       kartAccent: `#fff4c8`,
-      ui: `#43d1b1`,
-    },
-    {
-      id: `sloth`,
-      ability: { ko: `느긋한 순항`, en: `Steady Cruise`, color: `#a98cff` },
-      stats: { speed: 5, accel: 1, handling: 3, weight: 4 },
-      fur: `#9d8b76`,
-      furDark: `#5d4f43`,
-      belly: `#e9dcc6`,
-      kart: `#8a6cf0`,
-      kartAccent: `#ffd35c`,
-      ui: `#9b82ff`,
-    },
-    {
-      id: `redpanda`,
-      ability: { ko: `꼬리 범퍼`, en: `Tail Bump`, color: `#ff9f43` },
-      stats: { speed: 4, accel: 3, handling: 2, weight: 4 },
-      fur: `#d9612f`,
-      furDark: `#6e2a1a`,
-      belly: `#fff3e6`,
-      kart: `#ffb020`,
-      kartAccent: `#ff5d5d`,
-      ui: `#ffa53a`,
-    },
-    {
-      id: `bunny`,
-      ability: { ko: `구름 점프`, en: `Cloud Hop`, color: `#74d6ff` },
-      stats: { speed: 2, accel: 5, handling: 4, weight: 2 },
-      fur: `#f7f1f5`,
-      furDark: `#d9c6d3`,
-      belly: `#ffd6e6`,
-      kart: `#6ec8ff`,
-      kartAccent: `#ff8fc7`,
-      ui: `#6ec8ff`,
-    },
-    {
-      id: `frog`,
-      ability: { ko: `연못 스킵`, en: `Pond Skip`, color: `#8be06e` },
-      stats: { speed: 3, accel: 3, handling: 3, weight: 4 },
-      fur: `#6fcf5a`,
-      furDark: `#3c8f3a`,
-      belly: `#f4f19a`,
-      kart: `#ff7a45`,
-      kartAccent: `#7ef0ff`,
-      ui: `#8be06e`,
+      ui: `#ff8fb0`,
     },
   ];
 function H(e) {
-  return V.find((t) => t.id === e) ?? V[0];
+  return V.find((t) => t.id === e) ?? V.find((t) => t.id === `hamster`) ?? V[0];
 }
 var U = {
     radius: 0.62,
@@ -3977,7 +4034,7 @@ var U = {
       catchUpMax: 0.07,
       slowDownMax: 0.06,
       catchUpRange: 140,
-      shortcutChance: [0.15, 0.35, 0.55, 0.7, 0.85],
+      shortcutChance: [0.25, 0.45, 0.65, 0.82, 0.92],
     },
     camera: {
       fov: 64,
@@ -3989,7 +4046,7 @@ var U = {
     },
   };
 structuredClone(W);
-var $t = [`shield`, `pepper`, `taffy`, `bee`, `star`, `lightning`, `magnet`, `rocket`, `shockwave`, `triple`, `frost`, `swarm`];
+var $t = [`shield`, `pepper`, `taffy`, `bee`, `star`, `lightning`, `magnet`, `rocket`, `shockwave`, `triple`, `frost`, `swarm`, `dizzy`, `spring`, `feather`, `potion`, `giant`, `rain`, `lucky`];
 function en(e) {
   let t = (e) => (e - 3) / 2;
   return {
@@ -4063,6 +4120,13 @@ function on(e, t) {
     triple: 0.2 - 0.12 * n,
     frost: e === 0 ? 0 : 0.03 + 0.1 * n,
     swarm: e === 0 ? 0 : 0.02 + 0.1 * n,
+    dizzy: e === 0 ? 0 : 0.06 + 0.08 * n,
+    spring: 0.1 - 0.04 * n,
+    feather: 0.04 + 0.08 * n,
+    potion: 0.06 + 0.03 * n,
+    giant: 0.02 + 0.1 * n,
+    rain: e === 0 ? 0 : 0.02 + 0.08 * n,
+    lucky: 0.1,
   };
 }
 function sn(e, t, n) {
@@ -4105,6 +4169,13 @@ var K = `#2b1633`,
     triple: `<svg viewBox='0 0 64 64' aria-hidden='true'><g fill='#7ef0c0' stroke='#2b1633' stroke-width='3.5'><ellipse cx='20' cy='44' rx='14' ry='9'/><ellipse cx='44' cy='44' rx='14' ry='9'/><ellipse cx='32' cy='24' rx='14' ry='9'/></g><g fill='#ff9ec4'><circle cx='24' cy='41' r='3'/><circle cx='48' cy='41' r='3'/><circle cx='36' cy='21' r='3'/></g></svg>`,
     frost: `<svg viewBox='0 0 64 64' aria-hidden='true'><g stroke='#2b1633' stroke-width='9' stroke-linecap='round'><path d='M32 7v50M10.5 19.5l43 25M10.5 44.5l43-25'/></g><g stroke='#bfeaff' stroke-width='4.5' stroke-linecap='round'><path d='M32 7v50M10.5 19.5l43 25M10.5 44.5l43-25'/></g><circle cx='32' cy='32' r='6' fill='#fff' stroke='#2b1633' stroke-width='3'/></svg>`,
     swarm: `<svg viewBox='0 0 64 64' aria-hidden='true'><ellipse cx='22' cy='23' rx='8' ry='5' fill='#e8fbff' stroke='#2b1633' stroke-width='3'/><ellipse cx='24' cy='38' rx='14' ry='9' fill='#ffd23f' stroke='#2b1633' stroke-width='3.5'/><path d='M19 30v16M27 30v16' stroke='#2b1633' stroke-width='3.5'/><ellipse cx='46' cy='18' rx='6' ry='4' fill='#e8fbff' stroke='#2b1633' stroke-width='2.5'/><ellipse cx='47' cy='28' rx='10' ry='6.5' fill='#ffd23f' stroke='#2b1633' stroke-width='3'/><path d='M43 23v10M50 23v10' stroke='#2b1633' stroke-width='3'/></svg>`,
+    dizzy: `<svg viewBox='0 0 64 64' aria-hidden='true'><circle cx='32' cy='32' r='25' fill='#ff9ee8' stroke='#2b1633' stroke-width='4'/><path d='M32 32c3 0 4 4 1 5s-7-1-7-6 6-9 11-7 8 9 5 14-10 9-17 6' fill='none' stroke='#fff' stroke-width='4' stroke-linecap='round'/></svg>`,
+    spring: `<svg viewBox='0 0 64 64' aria-hidden='true'><ellipse cx='32' cy='55' rx='17' ry='5' fill='#ffd45c' stroke='#2b1633' stroke-width='3.5'/><path d='M20 46l24-6-24-7 24-7-24-7' fill='none' stroke='#2b1633' stroke-width='10' stroke-linecap='round' stroke-linejoin='round'/><path d='M20 46l24-6-24-7 24-7-24-7' fill='none' stroke='#7ef0c0' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'/><ellipse cx='32' cy='10' rx='15' ry='5' fill='#ffd45c' stroke='#2b1633' stroke-width='3.5'/></svg>`,
+    feather: `<svg viewBox='0 0 64 64' aria-hidden='true'><path d='M12 54C10 26 30 8 54 8c0 26-16 46-42 46z' fill='#e8f7ff' stroke='#2b1633' stroke-width='4' stroke-linejoin='round'/><path d='M12 54L42 20' stroke='#2b1633' stroke-width='3.5' stroke-linecap='round'/><path d='M24 40l-3-9M32 32l-2-9M40 24l2 8' stroke='#9fd8ff' stroke-width='3' stroke-linecap='round'/></svg>`,
+    potion: `<svg viewBox='0 0 64 64' aria-hidden='true'><path d='M26 6h12v16l13 23a7 7 0 0 1-6 11H19a7 7 0 0 1-6-11l13-23z' fill='#e8f7ff' stroke='#2b1633' stroke-width='4' stroke-linejoin='round'/><path d='M19 40h26l6 8a5 5 0 0 1-4 8H17a5 5 0 0 1-4-8z' fill='#b48cff'/><circle cx='28' cy='47' r='3' fill='#fff'/><circle cx='38' cy='51' r='2.5' fill='#fff'/><rect x='24' y='3' width='16' height='6' rx='3' fill='#ffd45c' stroke='#2b1633' stroke-width='3'/></svg>`,
+    giant: `<svg viewBox='0 0 64 64' aria-hidden='true'><path d='M24 34h16v17a8 7 0 0 1-16 0z' fill='#fff3d6' stroke='#2b1633' stroke-width='4' stroke-linejoin='round'/><path d='M6 36C6 18 18 8 32 8s26 10 26 28z' fill='#ff5f5f' stroke='#2b1633' stroke-width='4' stroke-linejoin='round'/><circle cx='20' cy='24' r='5' fill='#fff'/><circle cx='38' cy='18' r='4' fill='#fff'/><circle cx='47' cy='29' r='4' fill='#fff'/></svg>`,
+    rain: `<svg viewBox='0 0 64 64' aria-hidden='true'><path d='M16 38a10 10 0 0 1 2-20 14 14 0 0 1 27 3 9 9 0 0 1 3 17z' fill='#9fb7d6' stroke='#2b1633' stroke-width='4' stroke-linejoin='round'/><path d='M20 46l-3 9M32 46l-3 9M44 46l-3 9' stroke='#2b1633' stroke-width='8' stroke-linecap='round'/><path d='M20 46l-3 9M32 46l-3 9M44 46l-3 9' stroke='#6ec8ff' stroke-width='4' stroke-linecap='round'/></svg>`,
+    lucky: `<svg viewBox='0 0 64 64' aria-hidden='true'><rect x='10' y='28' width='44' height='27' rx='4' fill='#ffd45c' stroke='#2b1633' stroke-width='4'/><rect x='7' y='19' width='50' height='11' rx='3' fill='#ff7ab8' stroke='#2b1633' stroke-width='4'/><path d='M32 19v36' stroke='#2b1633' stroke-width='4'/><path d='M32 19c-11-13-20-2-9 0M32 19c11-13 20-2 9 0' fill='none' stroke='#2b1633' stroke-width='4' stroke-linecap='round'/></svg>`,
   };
 function q(e, t = !1) {
   return `<kbd class="cap${t ? ` wide` : ``}">${e}</kbd>`;
@@ -4706,7 +4777,7 @@ var J = {
         `<div class="stat"><span>${Z(this.t(e))}</span><div class="pips">${[1, 2, 3, 4, 5].map((e) => `<i class="${e <= t ? `on` : ``}"></i>`).join(``)}</div></div>`;
       ((this.q(`select`, `[data-info]`).innerHTML = `
       <div class="info-head" style="--c:${n.ui}"><h3>${Z(this.t(`char.${e}.name`))}</h3><span class="tag">${Z(this.t(`char.${e}.species`))}</span></div>
-      <div class="ability-card" style="--ability:${n.ability.color}"><span>능력</span><b>${Z(n.ability[this.i18n.locale === `en` ? `en` : `ko`])}</b><small>레이싱 중 Q 또는 능력 버튼으로 사용</small></div>
+      <div class="ability-card" style="--ability:${n.ability.color}"><span>능력</span><b>${Z(n.ability[this.i18n.locale === `en` ? `en` : `ko`])}</b><small>${Z(n.ability.desc?.[this.i18n.locale === `en` ? `en` : `ko`] || ``)} · Q 키 또는 능력 버튼</small></div>
       ${r(`stat.speed`, n.stats.speed)}${r(`stat.accel`, n.stats.accel)}${r(`stat.handling`, n.stats.handling)}${r(`stat.weight`, n.stats.weight)}
       <div class="loadout-chip">${Y.coin}<span>${(this.save.data.coins ?? 0).toLocaleString()} 코인</span> · <b>${Z(getKartItem(this.save.data.equippedKart).name[this.i18n.locale === `en` ? `en` : `ko`])}</b> / <b>${Z(getAccessoryItem(this.save.data.equippedAccessory).name[this.i18n.locale === `en` ? `en` : `ko`])}</b></div>
 `),

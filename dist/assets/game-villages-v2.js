@@ -65,28 +65,20 @@ import {
   buildKart as B,
 } from "./kartModel-v2.js";
 const CHARACTER_ABILITIES = {
-  hamster: { id: `snackDash`, name: `간식 대시`, cooldown: 8.5, duration: 1.35, color: `#ffb347` },
-  hedgehog: { id: `spikeGuard`, name: `가시 가드`, cooldown: 10.5, duration: 3.8, color: `#59dfbd` },
-  sloth: { id: `steadyCruise`, name: `느긋한 순항`, cooldown: 11.5, duration: 3.6, color: `#a98cff` },
-  redpanda: { id: `tailBump`, name: `꼬리 범퍼`, cooldown: 10, duration: 1.1, color: `#ff9f43` },
-  bunny: { id: `cloudHop`, name: `구름 점프`, cooldown: 9.5, duration: 1.15, color: `#74d6ff` },
-  frog: { id: `pondSkip`, name: `연못 스킵`, cooldown: 9, duration: 3.2, color: `#8be06e` },
+  bunny: { id: `rabbitSprint`, name: `폭풍 질주`, cooldown: 14, duration: 3, color: `#74d6ff` },
+  dog: { id: `dogBark`, name: `우렁찬 짖기`, cooldown: 16, duration: 2, color: `#ffd45c` },
+  cat: { id: `catPounce`, name: `냥 덮치기`, cooldown: 15, duration: 1.5, color: `#a98cff` },
+  frog: { id: `frogLeap`, name: `대점프`, cooldown: 12, duration: 1.4, color: `#8be06e` },
+  hamster: { id: `tinyHamster`, name: `꼬마 변신`, cooldown: 16, duration: 3.5, color: `#ffb347` },
+  pig: { id: `pigFly`, name: `하늘 날기`, cooldown: 13, duration: 3, color: `#ff9ec4` },
 };
 function hardenPts(def) {
-  const out = [], keep = [def.rampPt, def.short.from, def.short.to];
-  let side = 1;
-  def.pts.forEach((p, i) => {
-    out.push(p);
-    const q = def.pts[i + 1];
-    if (!q || i === 0) return;
-    const mx = (p[0] + q[0]) / 2, mz = (p[1] + q[1]) / 2, dx = q[0] - p[0], dz = q[1] - p[1], len = Math.hypot(dx, dz);
-    if (len < 40 || keep.some((k) => Math.hypot(k[0] - mx, k[1] - mz) < 30)) return;
-    out.push([mx - (dz / len) * 7 * side, mz + (dx / len) * 7 * side, (p[2] + q[2]) / 2 + (side > 0 ? 4 : -0.5)]);
-    side = -side;
-  });
-  return out;
+  // Keep authored course points intact. Artificial midpoint offsets previously
+  // introduced sudden lateral and vertical kinks on long straights.
+  return def.pts.map((point) => [...point]);
 }
 function abilityFor(e) { return CHARACTER_ABILITIES[e?.id] || CHARACTER_ABILITIES.hamster; }
+const HAZARD_CYLINDER = r;
 var V = new A(0, 1, 0);
 function H(e) {
   return Math.atan2(Math.sin(e), Math.cos(e));
@@ -1025,6 +1017,7 @@ var ke = class {
     groundCollider = null;
     steerSmoothed = 0;
     hopTime = 0;
+    flyTargetY = null;
     driftHeldPrev = !1;
     pendingDrift = !1;
     intended = new A();
@@ -1295,7 +1288,8 @@ var ke = class {
         M = -(e.x * A + e.z * j) / Math.max(0.3, e.y);
         let t = u + r.rideHeight;
         M += T.clamp((t - i.y) * 14, -8, 8);
-      } else M = Math.max(r.maxFall, M + r.gravity * e);
+      } else if (this.flyTargetY != null) M = T.clamp((this.flyTargetY - i.y) * 5, -9, 12);
+      else M = Math.max(r.maxFall, M + r.gravity * e);
       (this.intended.set(A, M, j),
         this.body.setLinvel({ x: A, y: M, z: j }, !0),
         (this.speed = _));
@@ -1728,6 +1722,49 @@ var Y = class {
           (this.launchBee(e, aa), bb && this.launchBee(e, bb), this.hooks.sfx(`beeLaunch`, e.position));
           break;
         }
+        case `dizzy`: {
+          let ix = t.indexOf(e);
+          for (let o of t.slice(0, Math.max(0, ix))) {
+            if (o.finished) continue;
+            if (o.shielded) (o.shieldTime = 0), this.fx.bubblePop(o.position), this.hooks.blocked(o);
+            else (o.confuseTime = Math.max(o.confuseTime || 0, 2.5)), this.fx.ring(o.position, `#ff9ee8`, 16, 6, 0.6), this.hooks.hit(o, e, `taffy`);
+          }
+          this.fx.ring(e.position, `#ff9ee8`, 22, 10, 0.8);
+          this.hooks.sfx(`shieldUp`, e.position);
+          break;
+        }
+        case `spring`:
+          r.impulse(new A(0, 15, 0)), (r.hopTime = 0.15), r.boost(1, 1.1), e.bounce(1.2),
+            this.fx.ring(e.position, `#7ef0c0`, 18, 7, 0.5), this.hooks.sfx(`pepper`, e.position);
+          break;
+        case `feather`:
+          (e.flyTime = 3), r.impulse(new A(0, 9, 0)), (r.hopTime = 0.3), r.boost(3, 1.1),
+            this.fx.ring(e.position, `#bfeaff`, 20, 7, 0.6), this.fx.confetti(e.position, 16, 0.8, [`#ffffff`, `#bfeaff`]), this.hooks.sfx(`shieldUp`, e.position);
+          break;
+        case `potion`:
+          (e.shrinkTime = 4), r.boost(4, 1.1), this.fx.ring(e.position, `#b48cff`, 16, 5, 0.5), this.hooks.sfx(`shieldUp`, e.position);
+          break;
+        case `giant`:
+          (e.giantTime = 4), (e.shieldTime = Math.max(e.shieldTime, 4)), r.boost(4, 1.2),
+            this.fx.ring(e.position, `#ff5f5f`, 26, 10, 0.8), this.fx.confetti(e.position, 26, 1), this.hooks.sfx(`shieldUp`, e.position);
+          break;
+        case `rain`:
+          for (let o of t) {
+            if (o === e || o.finished) continue;
+            if (o.shielded) (o.shieldTime = 0), this.fx.bubblePop(o.position), this.hooks.blocked(o);
+            else (o.envHazardTime = Math.max(o.envHazardTime || 0, 3)), (o.envHazardScale = 0.58), this.fx.ring(o.position, `#9fd0ff`, 16, 6, 0.7), this.hooks.hit(o, e, `taffy`);
+          }
+          this.fx.ring(e.position, `#9fd0ff`, 24, 12, 1);
+          this.hooks.sfx(`beeHit`, e.position);
+          break;
+        case `lucky`: {
+          let leader = t.indexOf(e) === 0,
+            pool = [`shield`, `pepper`, `star`, `rocket`, `shockwave`, `triple`, `spring`, `feather`, `potion`, `giant`];
+          leader || pool.push(`frost`, `dizzy`, `rain`, `lightning`, `magnet`);
+          e.item = pool[Math.floor(Math.random() * pool.length)];
+          this.fx.confetti(e.position, 24, 0.9);
+          return this.use(e, t);
+        }
       }
       return n;
     }
@@ -1775,6 +1812,23 @@ var Y = class {
           break;
         case `star`:
           src.shieldTime = 4.5;
+          break;
+        case `dizzy`:
+          if (hitMe && guard()) (me.confuseTime = Math.max(me.confuseTime || 0, 2.5)), this.fx.ring(me.position, `#ff9ee8`, 16, 6, 0.6), this.hooks.hit(me, src, `taffy`);
+          this.fx.ring(src.position, `#ff9ee8`, 22, 10, 0.8);
+          break;
+        case `rain`:
+          if (guard()) (me.envHazardTime = Math.max(me.envHazardTime || 0, 3)), (me.envHazardScale = 0.58), this.fx.ring(me.position, `#9fd0ff`, 16, 6, 0.7), this.hooks.hit(me, src, `taffy`);
+          this.fx.ring(src.position, `#9fd0ff`, 24, 12, 1);
+          break;
+        case `giant`:
+          src.shieldTime = 4;
+          this.fx.ring(src.position, `#ff5f5f`, 26, 10, 0.8);
+          break;
+        case `spring`:
+        case `feather`:
+        case `potion`:
+          this.fx.ring(src.position, `#bfeaff`, 18, 7, 0.5);
           break;
         case `rocket`:
         case `pepper`:
@@ -2105,6 +2159,29 @@ var Y = class {
         i === 0 && n.note(60 + a[0] - 12, t, o * 15, `sine`, 0.14, 700));
     },
   },
+  INTRO_THEME = {
+    bpm: 104,
+    step(e, t, n) {
+      const bar = Math.floor(e / 16) % 4, beat = e % 16, chords = [[0, 4, 7, 11], [5, 9, 12, 16], [7, 11, 14, 17], [2, 5, 9, 12]], step = 60 / 104 / 4;
+      if (beat % 4 === 0) n.note(60 + chords[bar][0] - 12, t, step * 3.6, `sine`, 0.11, 900);
+      if (beat % 2 === 0) n.note(60 + chords[bar][(beat >> 1) % 4] + 12, t, step * 1.7, `triangle`, 0.052, 4200);
+      if (beat === 0 || beat === 8) n.note(72 + chords[bar][(bar + 1) % 4], t, step * 2.8, `sine`, 0.045, 6200);
+      if (beat % 4 === 2) n.hat(t, 0.025);
+    },
+  },
+  CHRISTMAS_THEME = {
+    bpm: 136,
+    step(e, t, n) {
+      const bar = Math.floor(e / 16) % 4, beat = e % 16, chords = [[0, 4, 7], [5, 9, 12], [7, 11, 14], [0, 4, 7]], melody = [19, 19, 19, -1, 19, 19, 19, -1, 19, 22, 15, 17, 19, -1, 15, 15], step = 60 / 136 / 4;
+      if (beat % 4 === 0) n.note(60 + chords[bar][0] - 12, t, step * 3.4, `sine`, 0.12, 1100);
+      if (beat % 8 === 0) n.kick(t, 0.28);
+      if (beat === 4 || beat === 12) n.snare(t, 0.12);
+      if (beat % 2 === 1) n.hat(t, 0.03, true);
+      const note = melody[beat];
+      if (note >= 0) n.note(60 + note, t, step * (beat % 4 === 0 ? 2.6 : 1.55), `sine`, 0.09, 7200);
+      if (beat % 2 === 0) n.note(60 + chords[bar][(beat >> 1) % 3] + 12, t, step * 1.05, `triangle`, 0.035, 5400);
+    },
+  },
   Re = [
     [-40, 0, 0],
     [30, 0, 0],
@@ -2171,8 +2248,8 @@ var Y = class {
         [30, -126, 9], [-42, -126, 7], [-104, -150, 5], [-144, -196, 4],
         [-134, -244, 8], [-92, -278, 12], [-22, -286, 13], [52, -274, 11],
         [112, -292, 8], [144, -338, 4], [122, -382, 1], [58, -404, 0],
-        [-18, -398, 0], [-92, -374, 1], [-140, -332, 3], [-158, -278, 5],
-        [-160, -220, 4], [-136, -168, 2], [-96, -122, 0], [-86, -64, 0],
+        [-18, -398, 0], [-112, -386, 1], [-180, -344, 3], [-218, -286, 5],
+        [-222, -220, 4], [-204, -166, 2], [-164, -120, 0], [-112, -64, 0],
       ],
       short: { from: [104, -38], via: [[102, -72, 4], [82, -104, 7]], to: [42, -122] },
       rampPt: [52, -274],
@@ -2363,45 +2440,63 @@ var Y = class {
       const props = new p();
       this.solids = [];
       const extra = [[0.12, 1.8], [0.53, -1.6], [0.67, 1.5], [0.91, -2]];
-      const solid = (ratio, lateral, w, d, hgt = 3) => {
-        const s = this.main.length * ratio, pos = at(ratio, lateral);
-        this.physics.addStaticBox(pos, new A(w, hgt, d), new n().setFromAxisAngle(new A(0, 1, 0), this.main.yawAt(s)), 0, J(q.WALL, q.KART | q.DEBRIS));
-        this.solids.push({ position: pos, radius: w / 2, hazard: !0 });
-      };
-      const add = (mesh, at, yaw = 0) => {
-        mesh.position.copy(at); mesh.rotation.y = yaw; mesh.castShadow = !0; mesh.receiveShadow = !0; props.add(mesh);
-      };
       const at = (ratio, lateral = 0) => {
         const v = this.main.pointAt(this.main.length * ratio, lateral);
         return v.clone().setY(v.y + 0.8);
       };
+      const solid = (ratio, lateral, w, d, hgt, color, confetti) => {
+        const s = this.main.length * ratio, pos = at(ratio, lateral), yaw = this.main.yawAt(s);
+        this.physics.addStaticBox(pos, new A(w, hgt, d), new n().setFromAxisAngle(new A(0, 1, 0), yaw), 0, J(q.WALL, q.KART | q.DEBRIS));
+        this.solids.push({ position: pos, radius: Math.max(w, d) / 2, hazard: !0, hit: !0, yaw, halfW: w / 2, halfD: d / 2, top: pos.y + hgt / 2, color, confetti });
+        return { pos, yaw };
+      };
+      const add = (mesh, pos, yaw = 0) => {
+        mesh.position.copy(pos); mesh.rotation.y = yaw; mesh.castShadow = !0; mesh.receiveShadow = !0; props.add(mesh);
+        return mesh;
+      };
+      const mat = (color, extra = {}) => new P({ color, roughness: 0.45, flatShading: !0, ...extra });
+      const base = (pos, yaw, radius, color) => {
+        const ring = new F(new _(radius, 0.13, 8, 24), mat(color, { emissive: color, emissiveIntensity: 0.5 }));
+        ring.rotation.x = Math.PI / 2;
+        add(ring, pos.clone().setY(pos.y - 0.72), yaw);
+      };
       if (this.mapId === `candy`) {
         for (const [ratio, lateral] of [[0.20,-5.2],[0.24,5.1],[0.28,-3.4],[0.33,4.6],[0.39,-4.8],[0.74,4.8],[0.80,-4.6], ...extra]) {
-          solid(ratio, lateral, 2.8, 2.8, 3.1);
-          const g = new F(new h(1.55, 3.4, 4.6), new P({ color: `#ff77b7`, roughness: 0.3, flatShading: !0 }));
-          add(g, at(ratio, lateral));
-          const cap = new F(new m(1.0, 1), new P({ color: `#ffe36d`, roughness: 0.2 })); cap.scale.set(1.2, 0.28, 1.2); add(cap, at(ratio, lateral).setY(at(ratio,lateral).y + 1.35));
+          const { pos, yaw } = solid(ratio, lateral, 2.8, 2.8, 3.4, `#ff77b7`, [`#ff77b7`, `#ffe36d`, `#ffffff`]);
+          add(new F(new h(1.7, 6, 5), mat(`#ff5fae`)), pos.clone().setY(pos.y + 0.2), yaw).scale.set(1, 1.15, 1);
+          const cap = new F(new m(1.0, 1), mat(`#ffe36d`)); cap.scale.set(1.15, 0.3, 1.15); add(cap, pos.clone().setY(pos.y + 1.95), yaw);
+          base(pos, yaw, 1.9, `#ffe36d`);
         }
       } else if (this.mapId === `christmas`) {
-        for (const [ratio, lateral] of [[0.40,-5.4],[0.45,4.8],[0.50,-4.4],[0.56,4.6],[0.62,-4.2],[0.79,4.4],[0.84,-4.2], ...extra]) {
-          solid(ratio, lateral, 3.1, 3.1, 3.5);
-          const g = new F(new h(1.75, 3.8, 4.8), new P({ color: `#ffffff`, roughness: 0.95, flatShading: !0 }));
-          add(g, at(ratio, lateral));
-          const band = new F(new _(1.25, 0.09, 8, 18), new P({ color: `#8edbff` })); band.rotation.x = Math.PI / 2; add(band, at(ratio,lateral).setY(at(ratio,lateral).y + 0.35));
+        const GIFT = [[`#e0394a`, `#ffe066`], [`#2fa564`, `#ffffff`], [`#3f7de0`, `#ffd45c`]];
+        let gi = 0;
+        for (const [ratio, lateral] of [[0.14,-4.6],[0.26,4.6],[0.43,-4.5],[0.60,4.6],[0.77,-4.6],[0.85,4.5], ...extra]) {
+          const [boxColor, ribbon] = GIFT[gi++ % GIFT.length];
+          const { pos, yaw } = solid(ratio, lateral, 2.8, 2.8, 3.0, boxColor, [boxColor, ribbon, `#ffffff`]);
+          const box = new F(new j(2.7, 2.7, 2.7), mat(boxColor, { emissive: boxColor, emissiveIntensity: 0.18 }));
+          add(box, pos.clone().setY(pos.y + 0.2), yaw);
+          const bandA = new F(new j(0.5, 2.78, 2.78), mat(ribbon)); add(bandA, pos.clone().setY(pos.y + 0.2), yaw);
+          const bandB = new F(new j(2.78, 2.78, 0.5), mat(ribbon)); add(bandB, pos.clone().setY(pos.y + 0.2), yaw);
+          for (const sd of [-1, 1]) { const loop = new F(new _(0.45, 0.14, 8, 16), mat(ribbon)); loop.rotation.y = Math.PI / 2; add(loop, pos.clone().setY(pos.y + 1.85), yaw).translateZ(sd * 0.42); }
+          base(pos, yaw, 2.1, `#a8edff`);
         }
       } else if (this.mapId === `autumn`) {
         for (const [ratio, lateral] of [[0.18,-5.2],[0.24,4.6],[0.30,-5.0],[0.36,4.8],[0.65,-4.8],[0.71,4.8],[0.77,-4.6], ...extra]) {
-          solid(ratio, lateral, 5, 1.3, 1.5);
-          const log = new F(new r(0.72, 0.72, 5.2, 10), new P({ color: `#9b5b35`, roughness: 0.88, flatShading: !0 }));
-          log.rotation.z = Math.PI / 2; add(log, at(ratio,lateral), this.main.yawAt(this.main.length*ratio));
-          const leaf = new F(new m(1.0, 1), new P({ color: `#f3a33d`, transparent: !0, opacity: 0.9 })); leaf.scale.set(2.6, 0.18, 1.5); add(leaf, at(ratio,lateral).setY(at(ratio,lateral).y + 0.35));
+          const { pos, yaw } = solid(ratio, lateral, 5, 1.6, 1.9, `#ffae38`, [`#ef7b32`, `#ffc34d`, `#b94f32`, `#ffe18a`]);
+          const log = new F(new HAZARD_CYLINDER(0.85, 0.85, 5.2, 10), mat(`#9b5b35`, { roughness: 0.88 }));
+          log.rotation.z = Math.PI / 2; add(log, pos.clone().setY(pos.y + 0.1), yaw);
+          for (const e of [-2.6, 2.6]) { const end = new F(new HAZARD_CYLINDER(0.86, 0.86, 0.06, 10), mat(`#e8c37a`)); end.rotation.z = Math.PI / 2; add(end, pos.clone().setY(pos.y + 0.1), yaw).translateX(e); }
+          const leaf = new F(new m(1.0, 1), new P({ color: `#f3a33d`, transparent: !0, opacity: 0.92 })); leaf.scale.set(2.8, 0.2, 1.6); add(leaf, pos.clone().setY(pos.y - 0.55), yaw);
+          const cone = new F(new HAZARD_CYLINDER(0, 0.3, 0.9, 8), mat(`#ff7a1a`, { emissive: `#ff7a1a`, emissiveIntensity: 0.4 })); add(cone, pos.clone().setY(pos.y + 1.45), yaw);
         }
       } else if (this.mapId === `cloud`) {
         for (const [ratio, lateral] of [[0.16,-4.8],[0.22,4.8],[0.28,-4.6],[0.70,4.6],[0.76,-4.6],[0.82,4.5], ...extra]) {
-          solid(ratio, lateral, 3.6, 2.2, 0.9);
-          const ring = new F(new _(2.35, 0.32, 10, 28), new P({ color: `#ff8ecb`, emissive: `#ffc8ef`, emissiveIntensity: 0.35 }));
-          ring.rotation.x = Math.PI / 2; add(ring, at(ratio,lateral).setY(at(ratio,lateral).y + 2.3));
-          const cloud = new F(new m(1.0, 1), new P({ color: `#ffffff`, transparent: !0, opacity: 0.9 })); cloud.scale.set(3.1, 0.42, 1.7); add(cloud, at(ratio,lateral));
+          const { pos, yaw } = solid(ratio, lateral, 3.4, 3.0, 2.4, `#b9b4ff`, [`#ffffff`, `#b9b4ff`, `#ffc8ef`]);
+          for (const [dx, dy, dz, sc] of [[0, 0, 0, 1.5], [-0.9, -0.1, 0.3, 1.1], [0.9, -0.15, -0.2, 1.15], [0.1, 0.75, 0, 1.0]]) {
+            const puff = new F(new m(1.0, 1), mat(`#8f8cc9`)); puff.scale.setScalar(sc); add(puff, pos.clone().add(new A(dx, dy, dz)), yaw);
+          }
+          const bolt = new F(new HAZARD_CYLINDER(0, 0.35, 0.9, 4), mat(`#ffe14d`, { emissive: `#ffe14d`, emissiveIntensity: 0.6 })); bolt.rotation.x = Math.PI; add(bolt, pos.clone().setY(pos.y + 1.9), yaw);
+          base(pos, yaw, 2.1, `#ff8ecb`);
         }
       }
       this.group.add(props);
@@ -2973,6 +3068,18 @@ var nt = class {
     abilityCooldown = 0;
     abilityTime = 0;
     abilityFlash = 0;
+    confuseTime = 0;
+    confuseTick = 0;
+    flyTime = 0;
+    shrinkTime = 0;
+    shrinkScale = 1;
+    giantTime = 0;
+    shrunk = false;
+    pounceTime = 0;
+    pounceTarget = null;
+    solidHitCooldown = 0;
+    wings = null;
+    wingPhase = 0;
     respawnTime = 0;
     aiItemDelay = 0;
     aiUseShortcut = !1;
@@ -3026,28 +3133,114 @@ var nt = class {
         (this.goo3d.position.y = 0.4),
         (this.goo3d.visible = !1),
         this.view.root.add(this.goo3d),
+        abilityFor(t).id === `pigFly` && this.buildWings(),
         this.view.root.traverse((e) => {
           e.isMesh && e !== this.view.shield && (e.castShadow = !0);
         }));
     }
-    useAbility(racers) {
+    buildWings() {
+      this.wings = new p();
+      const featherMat = (c) => new P({ color: c, emissive: `#ffd9ec`, emissiveIntensity: 0.22, roughness: 0.55, flatShading: !0 });
+      for (const side of [-1, 1]) {
+        const wing = new p();
+        wing.userData.side = side;
+        wing.position.set(side * 0.34, 1.15, -0.62);
+        const root = new F(new m(0.5, 1), featherMat(`#ffffff`));
+        root.scale.set(0.42, 0.42, 0.12);
+        wing.add(root);
+        const feathers = [[1.15, 0.9, `#ffffff`], [1.0, 0.55, `#ffffff`], [0.88, 0.22, `#fff3f8`], [0.74, -0.1, `#ffe1ee`], [0.6, -0.42, `#ffcfe3`]];
+        for (const [len, ang, color] of feathers) {
+          const arm = new p();
+          arm.rotation.z = side * ang;
+          const f = new F(new m(0.5, 1), featherMat(color));
+          f.scale.set(len, 0.34, 0.07);
+          f.position.set(side * (len / 2 + 0.12), 0, 0);
+          arm.add(f);
+          wing.add(arm);
+        }
+        this.wings.add(wing);
+      }
+      this.wings.visible = false;
+      this.view.root.add(this.wings);
+    }
+    abilityVisuals(dt) {
+      if (!this.wings && this.flyTime > 0) this.buildWings();
+      const goal = this.giantTime > 0 ? 1.55 : this.shrinkTime > 0 ? 0.5 : 1;
+      this.shrinkScale += (goal - this.shrinkScale) * Math.min(1, dt * 10);
+      this.view.root.scale.setScalar(this.shrinkScale);
+      if (this.wings) {
+        const on = this.flyTime > 0;
+        this.wings.visible = on;
+        if (on) {
+          this.wingPhase += dt * 16;
+          for (const w of this.wings.children) w.rotation.z = w.userData.side * (0.35 + Math.sin(this.wingPhase) * 0.45);
+        }
+      }
+    }
+    findPounceTarget(racers) {
+      let best = null, bestGap = 1e9;
+      const mine = this.progress?.u || 0;
+      for (const o of racers) {
+        if (o === this || o.finished || o.respawnTime > 0) continue;
+        const gap = (o.progress?.u || 0) - mine;
+        if (gap > 0 && gap < bestGap && this.position.distanceTo(o.position) < 55) { best = o; bestGap = gap; }
+      }
+      return best;
+    }
+    useAbility(racers, game) {
       if (this.abilityCooldown > 0 || this.finished) return false;
       const a = abilityFor(this.character);
+      const fx = game?.fx;
+      const k = this.kart;
       this.abilityCooldown = a.cooldown;
       this.abilityTime = a.duration;
       this.abilityFlash = 0.55;
-      if (a.id === `snackDash`) this.kart.boost(2.4, 1.2);
-      else if (a.id === `spikeGuard`) this.shieldTime = Math.max(this.shieldTime, a.duration);
-      else if (a.id === `steadyCruise`) this.kart.boost(1.2, 1.16);
-      else if (a.id === `tailBump`) {
-        this.kart.boost(1.1, 1.12);
-        for (const other of racers) if (other !== this && this.position.distanceToSquared(other.position) < 28) { other.kart.velocity.addScaledVector(this.kart.forward, 7); other.hitFlash = 0.35; }
-      } else if (a.id === `cloudHop`) {
-        this.kart.velocity.y = Math.max(this.kart.velocity.y, 8.5);
-        this.kart.boost(1.5, 1.14);
-      } else if (a.id === `pondSkip`) {
-        this.kart.boost(1.8, 1.15);
-        this.shieldTime = Math.max(this.shieldTime, 1.8);
+      switch (a.id) {
+        case `rabbitSprint`:
+          k.boost(a.duration, 1.42);
+          fx?.ring(this.position, a.color, 16, 5, 0.3);
+          break;
+        case `dogBark`:
+          fx?.ring(this.position, `#ffe066`, 46, 9, 0.5);
+          for (const other of racers) {
+            if (other === this || other.finished || other.shielded) continue;
+            if (this.position.distanceTo(other.position) > 80) continue;
+            other.confuseTime = a.duration;
+            other.hitFlash = 0.35;
+            fx?.ring(other.position, `#ffe066`, 12, 4, 0.35);
+          }
+          game?.sfxAt?.(`bump`, this.position, 1);
+          break;
+        case `catPounce`: {
+          const target = this.findPounceTarget(racers);
+          this.pounceTarget = target;
+          this.pounceTime = target ? a.duration : 0;
+          k.impulse(new A(0, target ? 7.5 : 6, 0));
+          k.hopTime = 0.12;
+          k.boost(target ? 1.15 : 0.8, target ? 1.6 : 1.2);
+          if (!target) this.abilityCooldown = a.cooldown * 0.4;
+          fx?.ring(this.position, a.color, 14, 5, 0.3);
+          break;
+        }
+        case `frogLeap`:
+          k.impulse(new A(0, 19, 0));
+          k.hopTime = 0.15;
+          k.boost(1.2, 1.12);
+          this.bounce?.(1);
+          fx?.ring(this.position, a.color, 16, 6, 0.35);
+          break;
+        case `tinyHamster`:
+          this.shrinkTime = a.duration;
+          k.boost(a.duration, 1.1);
+          fx?.ring(this.position, a.color, 14, 4, 0.3);
+          break;
+        case `pigFly`:
+          this.flyTime = a.duration;
+          k.impulse(new A(0, 9, 0));
+          k.hopTime = 0.3;
+          k.boost(a.duration, 1.12);
+          fx?.ring(this.position, a.color, 18, 6, 0.4);
+          break;
       }
       return true;
     }
@@ -3061,6 +3254,7 @@ var nt = class {
       return this.shieldTime > 0;
     }
     animate(e, t, n, r, i) {
+      this.abilityVisuals(t);
       let a = this.kart,
         o = this.view,
         c = a.renderPosition(e, this.rp);
@@ -3324,9 +3518,12 @@ function ut(t, o, c, u) {
     C = new e(`#b5f0ff`, 0.95);
   (C.position.set(-0.6, 0.5, 0.8), root.add(C));
   let w = -270,
-    D = -280,
+    D = mapId === `autumn` ? -450 : -280,
     O = 3.4,
-    k = new Float32Array(16588),
+    terrainRows = mapId === `autumn` ? 180 : 115,
+    terrainCols = 142,
+    terrainStride = terrainCols + 1,
+    k = new Float32Array((terrainRows + 1) * terrainStride),
     ne = (e, t) => {
       let n =
           st(e * 0.012, t * 0.012) * 16 - 4 + st(e * 0.05 + 7, t * 0.05) * 2.5,
@@ -3363,8 +3560,8 @@ function ut(t, o, c, u) {
       }
       return n;
     };
-  for (let e = 0; e <= 115; e += 1)
-    for (let t = 0; t <= 142; t += 1) k[e * 143 + t] = ne(w + t * O, D + e * O);
+  for (let e = 0; e <= terrainRows; e += 1)
+    for (let t = 0; t <= terrainCols; t += 1) k[e * terrainStride + t] = ne(w + t * O, D + e * O);
   let re = [],
     ie = [],
     oe = new E(`#8be39a`),
@@ -3389,14 +3586,14 @@ function ut(t, o, c, u) {
       L.multiplyScalar(p);
       for (let e = 0; e < 3; e += 1) ie.push(L.r, L.g, L.b);
     };
-  for (let e = 0; e < 115; e += 1)
-    for (let t = 0; t < 142; t += 1) {
+  for (let e = 0; e < terrainRows; e += 1)
+    for (let t = 0; t < terrainCols; t += 1) {
       let n = w + t * O,
         r = D + e * O,
-        i = k[e * 143 + t],
-        a = k[e * 143 + t + 1],
-        o = k[(e + 1) * 143 + t],
-        s = k[(e + 1) * 143 + t + 1];
+        i = k[e * terrainStride + t],
+        a = k[e * terrainStride + t + 1],
+        o = k[(e + 1) * terrainStride + t],
+        s = k[(e + 1) * terrainStride + t + 1];
       (t + e) % 2 == 0
         ? (fe(n, r, n, r + O, n + O, r, i, o, a),
           fe(n + O, r, n, r + O, n + O, r + O, a, o, s))
@@ -3826,7 +4023,14 @@ function createVillageThemes(scene, sceneryRoot, track, terrain, heightAt, proxi
       for (let i = 0; i < 5; i++) part('ball', x + (i - 2) * size * 0.68, y + Math.sin(i * 1.7) * size * 0.18, z + (i % 2) * size * 0.3, size, size * (0.55 + (i % 2) * 0.15), size * 0.85, color);
     }
     function tree(x, z, size) {
-      const y = heightAt(x, z);
+      // Anchor the trunk to the highest nearby terrain sample. On slopes this
+      // prevents the base from clipping into the uphill side or appearing to float
+      // because the tree footprint is wider than a single terrain sample.
+      const y = Math.max(
+        heightAt(x, z),
+        heightAt(x - 0.75, z), heightAt(x + 0.75, z),
+        heightAt(x, z - 0.75), heightAt(x, z + 0.75),
+      );
       if (id === 'christmas') {
         part('trunk', x, y + size * 0.22, z, size * 0.16, size * 0.44, size * 0.16, '#7a5240');
         for (let k = 0; k < 3; k++) {
@@ -4337,6 +4541,29 @@ function yt(e) {
         e.tone(420, 140, 0.25, `triangle`, 0.15, 0.03),
         e.noise(0.25, 0.2, `lowpass`, 1200, 200));
     }),
+    e.register(`icicleHit`, (e) => {
+      (e.noise(0.16, 0.28, `highpass`, 2800, 700),
+        e.tone(920, 180, 0.24, `triangle`, 0.2),
+        e.tone(150, 70, 0.28, `sine`, 0.26, 0.02));
+    }),
+    e.register(`icicleWarning`, (e) => {
+      (e.tone(1150, 1450, 0.13, `sine`, 0.09),
+        e.tone(780, 1050, 0.16, `triangle`, 0.07, 0.12));
+    }),
+    e.register(`icicleDrop`, (e) => {
+      (e.noise(0.2, 0.16, `highpass`, 4600, 1200),
+        e.tone(360, 130, 0.32, `sine`, 0.22));
+    }),
+    e.register(`gustHit`, (e) => {
+      (e.noise(0.52, 0.25, `lowpass`, 1100, 180),
+        e.tone(380, 190, 0.38, `sine`, 0.12),
+        e.tone(240, 520, 0.32, `triangle`, 0.08, 0.08));
+    }),
+    e.register(`stickyHit`, (e) => {
+      (e.tone(330, 75, 0.34, `sine`, 0.24),
+        e.tone(520, 160, 0.22, `triangle`, 0.12, 0.12),
+        e.noise(0.22, 0.13, `lowpass`, 700, 180));
+    }),
     e.register(`beeLaunch`, (e) => {
       (e.tone(220, 330, 0.3, `sawtooth`, 0.08),
         e.tone(660, 990, 0.18, `square`, 0.06, 0.02));
@@ -4474,7 +4701,7 @@ class CoinManager {
     this.coins = [];
   }
 }
-var bt = [0.92, 0.84, 0.76, 0.68, 0.6],
+var bt = [0.98, 0.92, 0.86, 0.8, 0.74],
   xt = class {
     renderer;
     input;
@@ -4500,6 +4727,9 @@ var bt = [0.92, 0.84, 0.76, 0.68, 0.6],
     fx;
     items;
     music;
+    bgmSource;
+    bgmGain;
+    bgmToken = 0;
     time = 0;
     raceTime = 0;
     phaseTime = 0;
@@ -4593,10 +4823,16 @@ var bt = [0.92, 0.84, 0.76, 0.68, 0.6],
     }
     loadCourse(mapId) {
       let id = Object.prototype.hasOwnProperty.call(COURSE_DEFS, mapId) ? mapId : `candy`;
-      if (id === this.theme && this.track?.mapId === id) return this.theme;
+      if (id === this.theme && this.track?.mapId === id && (id === `cloud` || this.mapHazards?.length)) return this.theme;
       let prevMode = this.mode,
         prevShowId = this.showroom?.id || `hamster`;
       this.clearRace();
+      for (const hazard of this.mapHazards || []) {
+        this.scene.remove(hazard);
+        hazard.geometry.dispose();
+        hazard.material.dispose();
+      }
+      this.mapHazards = [];
       this.removeShowroom();
       this.coins?.dispose();
       if (this.items) {
@@ -4615,6 +4851,41 @@ var bt = [0.92, 0.84, 0.76, 0.68, 0.6],
       this.coins = new CoinManager(this.scene, this.track, this.fx, this.audio);
       this.buildShowroomPedestal();
       this.theme = id;
+      this.mapHazards = [];
+      const hazardLook = id === `christmas`
+        ? { color: `#a8edff`, top: 0, bottom: 0.88, height: 4.2, lift: 2.1 }
+        : id === `candy`
+          ? { color: `#ff4eaa`, top: 1.05, bottom: 1.05, height: 1.8, lift: 0.9 }
+          : null;
+      if (hazardLook) {
+        for (const [index, fraction] of [0.035, 0.17, 0.34, 0.52, 0.71, 0.88].entries()) {
+          const sample = this.track.main.at(this.track.length * fraction);
+          const side = id === `candy` ? [-4.8, 4.8, -3.8, 4.1, -4.6, 4.5][index] : 0;
+          const mesh = new F(
+            new HAZARD_CYLINDER(hazardLook.top, hazardLook.bottom, hazardLook.height, 10),
+            new P({ color: hazardLook.color, emissive: hazardLook.color, emissiveIntensity: 0.35, roughness: 0.3 }),
+          );
+          mesh.position.copy(sample.pos).addScaledVector(sample.right, side);
+          mesh.position.y = sample.pos.y + hazardLook.lift;
+          mesh.rotation.y = sample.s * 0.07;
+          if (id === `christmas`) {
+            mesh.rotation.z = Math.PI;
+            mesh.scale.set(0.95, 1, 0.95);
+            mesh.visible = false;
+            mesh.position.y = sample.pos.y + hazardLook.lift + 15;
+            mesh.userData.phase = `idle`;
+            mesh.userData.phaseTime = 0;
+            mesh.userData.baseY = sample.pos.y + hazardLook.lift;
+            mesh.userData.courseS = sample.s;
+          } else mesh.scale.set(1.05, 0.9, 1.05);
+          mesh.userData.hazardRadius = id === `christmas` ? 2.15 : 1.65;
+          mesh.userData.hazardKind = id;
+          mesh.castShadow = true;
+          mesh.receiveShadow = true;
+          this.scene.add(mesh);
+          this.mapHazards.push(mesh);
+        }
+      }
       this.hooks.trackChanged?.(this.track.outline(4), id);
       if (prevMode === `title`) this.startAttract();
       else if (prevMode === `select`) this.showSelect(prevShowId, this.loadout);
@@ -4633,7 +4904,8 @@ var bt = [0.92, 0.84, 0.76, 0.68, 0.6],
     }
     clearRace() {
       for (let e of this.racers)
-        (this.scene.remove(
+        (e.envHazardVisual && (this.scene.remove(e.envHazardVisual), e.envHazardVisual.geometry.dispose(), e.envHazardVisual.material.dispose()),
+          this.scene.remove(
           e.view.root,
           e.view.shadow,
           ...e.trails.map((e) => e.mesh),
@@ -4694,10 +4966,212 @@ var bt = [0.92, 0.84, 0.76, 0.68, 0.6],
         this.cam.snap(),
         this.removeShowroom(),
         this.stopLoops(),
-        this.audio.running && this.music.start(Z));
+        this.audio.running && this.playExternalBgm(`/audio/intro-menu.mp3`, INTRO_THEME));
     }
     playTitleMusic() {
-      this.music.start(Z);
+      this.playExternalBgm(`/audio/intro-menu.mp3`, INTRO_THEME);
+    }
+    stopExternalBgm() {
+      this.bgmToken += 1;
+      if (!this.bgmSource) return;
+      const now = this.audio.ctx.currentTime;
+      try {
+        this.bgmGain?.gain.cancelScheduledValues(now);
+        this.bgmGain?.gain.setTargetAtTime(1e-4, now, 0.06);
+        this.bgmSource.stop(now + 0.3);
+      } catch {}
+      this.bgmSource = this.bgmGain = void 0;
+    }
+    playExternalBgm(url, fallback) {
+      this.stopExternalBgm();
+      this.music.stop();
+      const token = this.bgmToken;
+      this.audio.unlock();
+      this.audio.load(url).then(async (buffer) => {
+        if (token !== this.bgmToken) return;
+        if (!this.audio.running) await this.audio.ctx.resume();
+        if (token !== this.bgmToken || !this.audio.running) return;
+        const ctx = this.audio.ctx, source = ctx.createBufferSource(), gain = ctx.createGain();
+        source.buffer = buffer;
+        source.loop = true;
+        gain.gain.setValueAtTime(1e-4, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.72, ctx.currentTime + 0.35);
+        source.connect(gain).connect(this.audio.musicBus);
+        source.start();
+        this.bgmSource = source;
+        this.bgmGain = gain;
+      }).catch((error) => {
+        if (token === this.bgmToken) {
+          console.warn(`BGM asset unavailable: ${url}`, error);
+          fallback && this.music.start(fallback);
+        }
+      });
+    }
+    applyAbilityEffects(r, dt) {
+      const k = r.kart;
+      if (this.phase !== `racing` || r.finished) {
+        k.flyTargetY = null;
+        return;
+      }
+      this.checkSolidHits(r, dt);
+      if (r.giantTime > 0) r.giantTime = Math.max(0, r.giantTime - dt);
+      if (r.confuseTime > 0) {
+        r.confuseTime = Math.max(0, r.confuseTime - dt);
+        r.confuseTick -= dt;
+        if (r.confuseTick <= 0) {
+          r.confuseTick = 0.45;
+          this.fx.ring(r.position.clone().add(new A(0, 1.8, 0)), `#ffe066`, 8, 2.5, 0.3);
+        }
+        const wob = Math.sin(this.raceTime * 9 + (r.id || 0) * 1.7);
+        r.input = { ...r.input, steer: T.clamp(-r.input.steer * 0.8 + wob * 0.55, -1, 1), drift: !1 };
+      }
+      if (r.flyTime > 0) {
+        r.flyTime = Math.max(0, r.flyTime - dt);
+        const loc = this.track.locate(r.position, r.tracker);
+        k.flyTargetY = (loc?.height ?? k.position.y) + 4.3 + k.spec.rideHeight;
+        k.hopTime = Math.max(k.hopTime, 0.15);
+      } else if (k.flyTargetY != null) k.flyTargetY = null;
+      if (r.shrinkTime > 0) {
+        r.shrinkTime = Math.max(0, r.shrinkTime - dt);
+        if (!r.shrunk) {
+          r.shrunk = !0;
+          k.collider.setRadius(k.spec.radius * 0.5);
+          k.collider.setCollisionGroups(J(q.KART, q.WALL));
+        }
+      } else if (r.shrunk) {
+        r.shrunk = !1;
+        k.collider.setRadius(k.spec.radius);
+        k.collider.setCollisionGroups(J(q.KART, q.WALL | q.KART));
+      }
+      if (r.pounceTime > 0) {
+        r.pounceTime -= dt;
+        const t = r.pounceTarget;
+        if (!t || t.finished) r.pounceTime = 0;
+        else {
+          const dx = t.position.x - r.position.x, dz = t.position.z - r.position.z, dist = Math.hypot(dx, dz);
+          const want = Math.atan2(dx, dz);
+          const diff = Math.atan2(Math.sin(want - k.yaw), Math.cos(want - k.yaw));
+          k.yaw += T.clamp(diff, -7 * dt, 7 * dt);
+          k.boost(0.3, 1.6);
+          {
+            const lv = k.body.linvel(), fwdX = Math.sin(k.yaw), fwdZ = Math.cos(k.yaw);
+            const want = Math.max(Math.hypot(lv.x, lv.z), 36);
+            k.body.setLinvel({ x: fwdX * want, y: lv.y, z: fwdZ * want }, !0);
+          }
+          if (dist < 3.2 && Math.abs(r.position.y - t.position.y) < 4.5) {
+            r.pounceTime = 0;
+            r.pounceTarget = null;
+            if (!t.shielded) {
+              t.kart.spinOut(1.3, 0.25);
+              t.kart.impulse(new A(0, 5, 0));
+              t.hitFlash = 0.5;
+              t.bounce?.(1);
+              this.fx.confetti(t.position.clone().add(new A(0, 1, 0)), 26, 0.8, [`#a98cff`, `#ffffff`, `#ffe066`]);
+              this.fx.ring(t.position, `#a98cff`, 22, 6, 0.35);
+              this.sfxAt(`bump`, t.position, 1);
+              if (t.isPlayer) { this.cam.addTrauma(0.7); this.audio.play(`hitMe`); }
+              k.boost(1.4, 1.3);
+              r.bounce?.(1);
+            } else {
+              t.shieldTime = 0;
+              k.spinOut(0.5, 0.5);
+            }
+          }
+        }
+      }
+    }
+    checkSolidHits(r, dt) {
+      r.solidHitCooldown = Math.max(0, (r.solidHitCooldown || 0) - dt);
+      if (r.solidHitCooldown > 0 || r.giantTime > 0 || r.shielded || r.kart.spinTime > 0 || r.respawnTime > 0) return;
+      for (const s of this.track.solids || []) {
+        if (!s.hit) continue;
+        const dx = r.position.x - s.position.x, dz = r.position.z - s.position.z;
+        if (dx * dx + dz * dz > (s.radius + 3.2) ** 2) continue;
+        const c = Math.cos(s.yaw), sn = Math.sin(s.yaw);
+        const lx = dx * c - dz * sn, lz = dx * sn + dz * c;
+        if (Math.abs(lx) > s.halfW + 0.95 || Math.abs(lz) > s.halfD + 0.95) continue;
+        if (r.position.y - r.kart.spec.rideHeight > s.top + 0.2) continue;
+        r.solidHitCooldown = 1.4;
+        r.kart.spinOut(0.7, 0.4);
+        const away = new A(dx, 0, dz);
+        if (away.lengthSq() > 1e-4) r.kart.impulse(away.normalize().multiplyScalar(5).setY(3));
+        r.hitFlash = 0.35;
+        r.bounce?.(1);
+        this.fx.ring(r.position, s.color || `#ffffff`, 20, 5, 0.3);
+        this.fx.confetti(r.position, 18, 0.7, s.confetti || [`#ffffff`, `#ffd45c`]);
+        if (r.isPlayer) { this.cam.addTrauma(0.6); this.audio.play(`hitMe`); this.input.rumble?.(0.8, 0.6, 220); }
+        else this.sfxAt(`bump`, r.position, 0.6);
+        break;
+      }
+    }
+    aiAbility(r, dt) {
+      if (r.isRemote || this.remoteById.size > 0 || this.phase !== `racing` || this.mode !== `playing` || r.finished || r.respawnTime > 0) return;
+      if (r.abilityCooldown > 0) return;
+      r.aiAbilityDelay = (r.aiAbilityDelay ?? 4 + Math.random() * 6) - dt;
+      if (r.aiAbilityDelay > 0) return;
+      const id = abilityFor(r.character).id;
+      const near = (d) => this.racers.some((o) => o !== r && !o.finished && o.position.distanceTo(r.position) < d);
+      let ok = !1;
+      if (id === `rabbitSprint` || id === `pigFly`) ok = !0;
+      else if (id === `dogBark`) ok = near(22);
+      else if (id === `catPounce`) { const t = r.findPounceTarget(this.racers); ok = !!t && t.position.distanceTo(r.position) < 30; }
+      else if (id === `tinyHamster`) ok = near(6);
+      r.aiAbilityDelay = ok ? 5 + Math.random() * 6 : 1.2;
+      if (ok) r.useAbility(this.racers, this);
+    }
+    stepMapHazards(dt) {
+      if (this.theme !== `christmas` || this.mode !== `playing` || this.phase !== `racing` || !this.player || !this.track?.length) {
+        for (const hazard of this.mapHazards || []) if (hazard.userData.hazardKind === `christmas`) {
+          hazard.visible = false;
+          hazard.userData.phase = `idle`;
+          hazard.userData.phaseTime = 0;
+          hazard.position.y = hazard.userData.baseY + 15;
+        }
+        return;
+      }
+      const distance = this.player.progress?.u || 0, length = this.track.length;
+      for (const hazard of this.mapHazards || []) {
+        if (hazard.userData.hazardKind !== `christmas`) continue;
+        const data = hazard.userData;
+        if (data.phase === `idle`) {
+          let target = Math.floor(distance / length) * length + data.courseS;
+          if (target < distance - 3) target += length;
+          if (target - distance <= 24 && target - distance >= -2) {
+            data.phase = `warning`;
+            data.phaseTime = 0.82;
+            hazard.visible = true;
+            hazard.position.y = data.baseY + 15;
+            const warningAt = hazard.position.clone(); warningAt.y = data.baseY;
+            this.fx.ring(warningAt, `#a8edff`, 14, 3.2, 0.32);
+            this.sfxAt(`icicleWarning`, warningAt, 0.55);
+          }
+        } else if (data.phase === `warning`) {
+          data.phaseTime -= dt;
+          hazard.visible = Math.floor(data.phaseTime * 16) % 2 === 0;
+          if (data.phaseTime <= 0) {
+            data.phase = `falling`;
+            data.phaseTime = 0.56;
+            hazard.visible = true;
+            this.sfxAt(`icicleDrop`, hazard.position, 0.7);
+          }
+        } else if (data.phase === `falling`) {
+          data.phaseTime -= dt;
+          const progress = T.clamp(1 - data.phaseTime / 0.56, 0, 1);
+          hazard.position.y = data.baseY + 15 * (1 - progress);
+          if (data.phaseTime <= 0) {
+            data.phase = `landed`;
+            data.phaseTime = 0.24;
+            hazard.position.y = data.baseY;
+          }
+        } else if (data.phase === `landed`) {
+          data.phaseTime -= dt;
+          if (data.phaseTime <= 0) {
+            data.phase = `idle`;
+            hazard.visible = false;
+            hazard.position.y = data.baseY + 15;
+          }
+        }
+      }
     }
     showSelect(e, loadout = this.loadout) {
       let ld = { kart: loadout?.kart || `default`, accessory: loadout?.accessory || `none`, hairColor: loadout?.hairColor || `default`, outfitColor: loadout?.outfitColor || `default` };
@@ -4774,7 +5248,7 @@ var bt = [0.92, 0.84, 0.76, 0.68, 0.6],
         this.cam.resetTime(),
         this.cam.snap());
       for (let e of this.scenery.startLights) e.material.color.set(`#3a2440`);
-      (this.music.stop(), this.startLoops());
+      (this.stopExternalBgm(), this.music.stop(), this.startLoops());
     }
     prepareOnlineRace(players, myId) {
       if (!this.player) return false;
@@ -4812,7 +5286,31 @@ var bt = [0.92, 0.84, 0.76, 0.68, 0.6],
           this.remoteById.delete(e),
           (this.racers = this.racers.filter((e) => e !== t)));
       for (let n of e) {
-        if (n.id === t || this.remoteById.has(n.id)) continue;
+        if (n.id === t) {
+          if (Number.isInteger(n.finishPlace) && n.finishPlace > 0) {
+            this.player.netFinishPlace = n.finishPlace;
+            this.player.finishPlace = n.finishPlace;
+            if (this.finishedResult) {
+              this.finishedResult.place = n.finishPlace;
+              const ownRow = this.finishedResult.rows.find(row => row.me);
+              if (ownRow) ownRow.place = n.finishPlace;
+              this.finishedResult.rows.sort((a, b) => a.place - b.place);
+              if (this.phase === `done`) this.hooks.banner(`finish`, { place: n.finishPlace });
+            }
+          }
+          continue;
+        }
+        let remote = this.remoteById.get(n.id);
+        if (remote && n.progress && Number.isFinite(n.progress)) {
+          const u = Math.max(0, Math.min(1, n.progress)) * I.race.laps * this.track.length;
+          remote.progress = {
+            ...remote.progress,
+            u,
+            finished: Number.isInteger(n.finishPlace) && n.finishPlace > 0,
+          };
+          if (remote.progress.finished) remote.finishPlace = n.finishPlace;
+        }
+        if (remote) continue;
         let e = le(n.character),
           r = this.track.gridSlot(n.seat % I.race.racers),
           i = new nt(100 + n.seat, e, !1, this.physics, this.track, r, 0.8, {
@@ -4848,7 +5346,7 @@ var bt = [0.92, 0.84, 0.76, 0.68, 0.6],
       let targets = [];
       if (kind === `bee` || kind === `magnet`) targets = ids([ix > 0 ? ord[ix - 1] : null]);
       else if (kind === `swarm`) targets = ids([ix > 0 ? ord[ix - 1] : null, ix > 1 ? ord[ix - 2] : null]);
-      else if (kind === `lightning` || kind === `frost`) targets = ids(ord.slice(0, Math.max(0, ix)));
+      else if (kind === `lightning` || kind === `frost` || kind === `dizzy`) targets = ids(ord.slice(0, Math.max(0, ix)));
       const used = this.items.use(r, ord);
       used && this.netUse && this.netUse(used, targets);
       return used;
@@ -4909,7 +5407,7 @@ var bt = [0.92, 0.84, 0.76, 0.68, 0.6],
         this.audio.duck(0));
     }
     toTitle() {
-      (this.audio.duck(0), this.startAttract(), this.music.start(Z));
+      (this.audio.duck(0), this.startAttract());
     }
     setQuality(e) {
       (this.renderer.applyQuality(e),
@@ -4939,6 +5437,7 @@ var bt = [0.92, 0.84, 0.76, 0.68, 0.6],
         return;
       }
       let t = this.phase === `racing` || this.phase === `done`;
+      for (const racer of this.racers) racer.mapHazardHitCooldown = Math.max(0, (racer.mapHazardHitCooldown || 0) - e);
       ((this.phaseTime += e),
         this.mode === `playing` &&
           this.phase === `intro` &&
@@ -4955,6 +5454,7 @@ var bt = [0.92, 0.84, 0.76, 0.68, 0.6],
           this.stepCountdown(),
         t && (this.raceTime += e));
       this.updateRemotes(e);
+      this.stepMapHazards(e);
       let n = this.items.obstacles().concat(this.track.solids || []);
       for (let r of this.racers)
         if (![...this.remoteById.values()].includes(r)) {
@@ -4988,7 +5488,7 @@ var bt = [0.92, 0.84, 0.76, 0.68, 0.6],
                 drift: this.input.held(`drift`),
               }),
               (this.cam.lookBack = this.input.held(`lookBack`)),
-              this.input.consume(`ability`) && r.useAbility(this.racers),
+              this.input.consume(`ability`) && r.useAbility(this.racers, this),
               this.input.consume(`item`) &&
                 this.playerUse(r) &&
                 this.tutorial &&
@@ -5001,6 +5501,47 @@ var bt = [0.92, 0.84, 0.76, 0.68, 0.6],
                 this.startTrick(r));
           } else this.driveAi(r, n, e);
           (r.isPlayer && !r.finished && (r.kart.speedScale = 1),
+            r.envHazardTime > 0 && (r.envHazardTime = Math.max(0, r.envHazardTime - e)),
+            r.envHazardTime > 0 && r.envHazardVisual && (() => {
+              const forward = new A(Math.sin(r.kart.yaw), 0, Math.cos(r.kart.yaw));
+              r.envHazardVisual.position.copy(r.position).addScaledVector(forward, 5);
+              const fall = this.theme === `christmas` ? Math.max(1.1, (r.envHazardTime / 2.6) * 7) : this.theme === `candy` ? 1.0 : 1.6;
+              r.envHazardVisual.position.y = r.position.y + fall;
+              r.envHazardVisual.rotation.y += e * 2.2;
+            })(),
+            r.envHazardTime <= 0 && r.envHazardVisual && (this.scene.remove(r.envHazardVisual), r.envHazardVisual.geometry.dispose(), r.envHazardVisual.material.dispose(), r.envHazardVisual = null),
+            r.envHazardTime > 0 && (r.kart.speedScale = Math.min(r.kart.speedScale, r.envHazardScale || 1)),
+            this.mode === `playing` && this.phase === `racing` && !r.finished && !r.isRemote &&
+              (() => {
+                const course = this.theme || this.track.mapId;
+                const u = Math.max(0, r.progress?.u || 0);
+                const segment = Math.floor(u / 145);
+                const trigger = course === `autumn` && segment % 5 === 1;
+                if (trigger && r.envHazardSegment !== segment) {
+                  r.envHazardSegment = segment;
+                  r.envHazardTime = 2.6;
+                  r.envHazardScale = 0.72;
+                  if (r.isPlayer) {
+                    if (r.envHazardVisual) this.scene.remove(r.envHazardVisual);
+                    const geometry = course === `christmas` ? new HAZARD_CYLINDER(0, 1.25, 3.2, 9) : course === `candy` ? new HAZARD_CYLINDER(1.55, 1.55, 1.1, 10) : null;
+                    const color = course === `christmas` ? `#9eeaff` : course === `autumn` ? `#ffab32` : `#ff63bd`;
+                    if (geometry) {
+                      const visual = new F(geometry, new P({ color, emissive: color, emissiveIntensity: 0.38, roughness: 0.32, metalness: 0.04 }));
+                      visual.castShadow = true;
+                      if (course === `christmas`) visual.rotation.z = Math.PI;
+                      if (course === `candy`) visual.scale.set(1.4, 0.8, 1.25);
+                      r.envHazardVisual = visual;
+                      this.scene.add(visual);
+                    }
+                  }
+                  if (course === `autumn`) {
+                    this.fx.confetti(r.position, 30, 0.8, [`#ef7b32`, `#ffc34d`, `#b94f32`, `#ffe18a`]);
+                    this.fx.ring(r.position, `#ffc34d`, 18, 3.5, 0.2);
+                    if (r.isPlayer) this.sfxAt(`gustHit`, r.position, 0.9);
+                  }
+                }
+              })(),
+            this.applyAbilityEffects(r, e),
             r.kart.step(e, r.input, r.events));
         }
       (t || this.input.consume(`drift`), this.physics.step(e));
@@ -5016,6 +5557,27 @@ var bt = [0.92, 0.84, 0.76, 0.68, 0.6],
             this.raceTime,
           );
           e.progress = t;
+          if (this.phase === `racing` && !e.finished && e.mapHazardHitCooldown <= 0) {
+            const hit = (this.mapHazards || []).find(hazard => {
+              const dx = e.position.x - hazard.position.x, dz = e.position.z - hazard.position.z;
+              const kind = hazard.userData.hazardKind;
+              if (kind === `christmas` && (![`falling`, `landed`].includes(hazard.userData.phase) || Math.abs(e.position.y - hazard.position.y) > 3.1)) return false;
+              if (kind === `autumn`) return false;
+              return dx * dx + dz * dz < (hazard.userData.hazardRadius || 2.8) ** 2;
+            });
+            if (hit) {
+              const kind = hit.userData.hazardKind || this.theme;
+              e.mapHazardHitCooldown = 2.4;
+              e.envHazardTime = Math.max(e.envHazardTime || 0, kind === `candy` ? 1.8 : 1.1);
+              e.envHazardScale = kind === `candy` ? 0.42 : 0.52;
+              if (kind === `christmas`) e.kart.stunTime = Math.max(e.kart.stunTime, 0.45);
+              this.fx.ring(e.position, kind === `christmas` ? `#a8edff` : kind === `autumn` ? `#ffae38` : `#ff66b9`, 26, 5, 0.35);
+              if (kind === `christmas`) this.fx.confetti(e.position.clone().add(new A(0, 2, 0)), 24, 0.7, [`#ffffff`, `#a8edff`, `#d8f7ff`]);
+              else if (kind === `autumn`) this.fx.confetti(e.position, 28, 0.8, [`#ef7b32`, `#ffc34d`, `#b94f32`, `#ffe18a`]);
+              else this.fx.goo(e.position, [`#ff70b5`, `#ffd65c`]);
+              if (e.isPlayer) this.sfxAt(kind === `christmas` ? `icicleHit` : kind === `autumn` ? `gustHit` : `stickyHit`, e.position, 1);
+            }
+          }
           for (let t of r)
             this.onProgress(e, t.type, t.type === `lap` ? t.lap : 0);
         }
@@ -5028,7 +5590,7 @@ var bt = [0.92, 0.84, 0.76, 0.68, 0.6],
         this.items.step(e, this.racers, this.ordered),
         this.coins?.step(e, this.racers, this.time));
       for (let t of this.racers)
-        (!t.isPlayer || t.finished || this.autopilot) && this.aiItems(t, e);
+        (!t.isPlayer || t.finished || this.autopilot) && (this.aiItems(t, e), this.aiAbility(t, e));
       (this.player && t && this.playerChecks(e),
         this.resultTimer > 0 &&
           ((this.resultTimer -= e),
@@ -5037,7 +5599,7 @@ var bt = [0.92, 0.84, 0.76, 0.68, 0.6],
             ((this.mode = `ended`),
             (this.resultsShown = !0),
             this.hooks.finished(this.finishedResult),
-            this.music.start(Le))),
+            this.stopExternalBgm(), this.music.start(Le))),
         this.mode === `title` && this.attractStep(e),
         this.input.consume(`confirm`));
     }
@@ -5063,7 +5625,7 @@ var bt = [0.92, 0.84, 0.76, 0.68, 0.6],
           this.hooks.banner(`go`),
           this.audio.play(`go`));
         for (let e of this.scenery.startLights) e.material.color.set(`#62ff9a`);
-        ((this.music.tempoScale = 1), this.music.start(X));
+        ((this.music.tempoScale = 1), this.theme === `christmas` ? this.playExternalBgm(`/audio/christmas-race.mp3`, CHRISTMAS_THEME) : (this.stopExternalBgm(), this.music.start(X)));
         let e = this.player;
         this.throttleSince !== null &&
           (this.throttleSince <= I.race.startBoostWindow
@@ -5219,6 +5781,25 @@ var bt = [0.92, 0.84, 0.76, 0.68, 0.6],
         case `frost`:
           i = this.ordered.indexOf(e) > 1;
           break;
+        case `dizzy`:
+          i = this.ordered.indexOf(e) > 0;
+          break;
+        case `rain`:
+          i = this.ordered.indexOf(e) > 1;
+          break;
+        case `giant`:
+        case `lucky`:
+          i = !0;
+          break;
+        case `potion`:
+          i = this.racers.some((o) => o !== e && !o.finished && o.position.distanceTo(e.position) < 8) || r < t * 0.1;
+          break;
+        case `spring`:
+          i = e.kart.grounded && r < t * 0.12;
+          break;
+        case `feather`:
+          i = r < t * 0.2;
+          break;
       }
       i ? this.items.use(e, this.ordered) : (e.aiItemDelay = 0.3);
     }
@@ -5322,9 +5903,11 @@ var bt = [0.92, 0.84, 0.76, 0.68, 0.6],
           let n = this.racers[e],
             r = this.racers[t];
           if (n.position.distanceTo(r.position) > 1.9) continue;
+          if (n.shrinkTime > 0 || r.shrinkTime > 0 || n.flyTime > 0 || r.flyTime > 0) continue;
           let i = (e) =>
               +!!e.shielded +
-              +(e.kart.boostPower > 1.15 && e.kart.boostTime > 0),
+              +(e.kart.boostPower > 1.15 && e.kart.boostTime > 0) +
+              (e.giantTime > 0 ? 2 : 0),
             a = i(n),
             o = i(r);
           if (a === o) continue;
@@ -5373,7 +5956,7 @@ var bt = [0.92, 0.84, 0.76, 0.68, 0.6],
         this.cam.resetTime(),
         this.hooks.banner(`finish`, { place: e.finishPlace }),
         this.audio.play(e.finishPlace <= 3 ? `finish` : `lose`),
-        this.music.stop(),
+        this.stopExternalBgm(), this.music.stop(),
         this.fx.confetti(e.position.clone().setY(e.position.y + 2), 60, 1.4),
         (this.resultTimer = I.race.resultsDelay),
         this.hooks.hint(`none`),
@@ -5396,9 +5979,14 @@ var bt = [0.92, 0.84, 0.76, 0.68, 0.6],
       (t.sort((e, t) => e.time - t.time),
         t.forEach((e, t) => (e.place = t + 1)));
       let n = t.find((e) => e.me);
+      if (Number.isInteger(e.netFinishPlace) && e.netFinishPlace > 0) {
+        n.place = e.netFinishPlace;
+        t.sort((a, b) => (a.me ? e.netFinishPlace : a.place) - (b.me ? e.netFinishPlace : b.place));
+        t.forEach((row, ix) => { if (!row.me) row.place = Math.max(row.place, ix + 1); });
+      }
       this.finishedResult = {
         rows: t,
-        place: n.place,
+        place: e.netFinishPlace || n.place,
         time: n.time,
         bestLap: n.bestLap,
         character: e.character.id,
