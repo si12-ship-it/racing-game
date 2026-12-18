@@ -23,5 +23,27 @@
   <body>
     <canvas id="game"></canvas>
     <div id="ui"></div>
+    <script>
+      (function () {
+        var build = window.__BUILD__;
+        if (!build) return;
+        var shown = false;
+        function banner() {
+          if (shown) return; shown = true;
+          var d = document.createElement('div');
+          d.style.cssText = 'position:fixed;left:50%;top:12px;transform:translateX(-50%);z-index:99999;background:#ff6f91;color:#fff;padding:10px 16px;border-radius:999px;font:600 14px/1.2 Jua,sans-serif;box-shadow:0 4px 16px rgba(0,0,0,.25);cursor:pointer';
+          d.textContent = '새 버전이 나왔어요! 눌러서 새로고침';
+          d.onclick = function () { location.reload(); };
+          document.body.appendChild(d);
+        }
+        function check() {
+          fetch('/version.json', { cache: 'no-store' }).then(function (r) { return r.json(); })
+            .then(function (v) { if (v && v.build && v.build !== build) banner(); }).catch(function () {});
+        }
+        check();
+        setInterval(check, 60000);
+        document.addEventListener('visibilitychange', function () { if (!document.hidden) check(); });
+      })();
+    </script>
   </body>
 </html>

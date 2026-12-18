@@ -1,5 +1,6 @@
 import http from 'node:http'
-import { randomBytes, randomInt, randomUUID } from 'node:crypto'
+import { createHash, randomBytes, randomInt, randomUUID } from 'node:crypto'
+import { readdirSync, readFileSync } from 'node:fs'
 import { readFile, stat } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -23,6 +24,15 @@ const MAP_IDS = new Set(MAPS.map(map => map.id))
 const ITEM_KINDS = new Set(['shield', 'pepper', 'taffy', 'bee', 'star', 'lightning', 'magnet', 'rocket', 'shockwave', 'triple', 'frost', 'swarm'])
 const PROJECT_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const STATIC_ROOT = path.join(PROJECT_ROOT, 'dist')
+function computeBuildId() {
+  const hash = createHash('sha256')
+  try {
+    const files = readdirSync(STATIC_ROOT, { recursive: true }).map(String).filter(f => /\.(js|css|html|json)$/.test(f)).sort()
+    for (const file of files) { hash.update(file); hash.update(readFileSync(path.join(STATIC_ROOT, file))) }
+  } catch { hash.update(String(Date.now())) }
+  return hash.digest('hex').slice(0, 12)
+}
+const BUILD_ID = computeBuildId()
 const CONTENT_TYPES = {
   '.css': 'text/css; charset=utf-8',
   '.html': 'text/html; charset=utf-8',
@@ -228,6 +238,7 @@ function tick() {
 }
 function cacheControlFor(file) {
   const base = path.basename(file)
+  if (/\.html$/.test(base)) return 'no-store'
   if (/-[A-Za-z0-9_-]{8}\.(js|css|png)$/.test(base)) return 'public, max-age=31536000, immutable'
   if (/\.(js|css|html|json)$/.test(base)) return 'no-cache'
   return 'public, max-age=86400'
@@ -250,9 +261,11 @@ async function serveGame(req, res) {
     details = await stat(filePath).catch(() => null)
   }
   try {
-    const etag = details ? `W/"${details.size}-${Math.floor(details.mtimeMs)}"` : null
+    const isIndex = path.basename(filePath) === 'index.html'
+    const etag = details && !isIndex ? `W/"${details.size}-${Math.floor(details.mtimeMs)}"` : null
     if (etag && req.headers['if-none-match'] === etag) { res.writeHead(304, { etag, 'cache-control': cacheControlFor(filePath) }); return res.end() }
-    const body = await readFile(filePath)
+    let body = await readFile(filePath)
+    if (isIndex) body = Buffer.from(body.toString('utf8').replace('<head>', `<head>\n    <script>window.__BUILD__=${JSON.stringify(BUILD_ID)}</script>`))
     const contentType = CONTENT_TYPES[path.extname(filePath).toLowerCase()] || 'application/octet-stream'
     res.writeHead(200, { 'content-type': contentType, 'cache-control': cacheControlFor(filePath), ...(etag ? { etag } : {}) })
     return res.end(req.method === 'HEAD' ? undefined : body)
@@ -260,7 +273,8 @@ async function serveGame(req, res) {
 }
 const httpServer = http.createServer(async (req, res) => {
   const pathname = req.url?.split('?')[0]
-  if (req.method === 'GET' && pathname === '/health') { res.writeHead(200, { 'content-type': 'application/json' }); return res.end(JSON.stringify({ ok: true, protocol: PROTOCOL, rooms: rooms.size })) }
+  if (req.method === 'GET' && pathname === '/version.json') { res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' }); return res.end(JSON.stringify({ build: BUILD_ID, protocol: PROTOCOL })) }
+  if (req.method === 'GET' && pathname === '/health') { res.writeHead(200, { 'content-type': 'application/json' }); return res.end(JSON.stringify({ ok: true, protocol: PROTOCOL, build: BUILD_ID, rooms: rooms.size })) }
   return serveGame(req, res)
 })
 const wss = new WebSocketServer({ noServer: true, maxPayload: 16_384, perMessageDeflate: false })
@@ -277,6 +291,6 @@ wss.on('connection', socket => {
 })
 const heartbeat = setInterval(() => { for (const socket of wss.clients) { if (!socket.isAlive) { socket.terminate(); continue } socket.isAlive = false; socket.ping() } }, 15_000)
 const ticker = setInterval(tick, 100)
-httpServer.listen(PORT, HOST, () => console.log(`Monggle Rally multiplayer server listening on ${HOST}:${PORT}`))
+httpServer.listen(PORT, HOST, () => console.log(`Monggle Rally multiplayer server listening on ${HOST}:${PORT} (build ${BUILD_ID})`))
 function shutdown() { clearInterval(heartbeat); clearInterval(ticker); for (const socket of wss.clients) socket.close(1001, '서버가 종료됩니다'); httpServer.close(() => process.exit(0)) }
 for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, shutdown)
