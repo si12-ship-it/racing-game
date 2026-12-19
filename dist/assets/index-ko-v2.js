@@ -5943,6 +5943,7 @@ async function bn() {
       if (randomLoadout) l.setLoadout({ ...saved(), kart: randomLoadout.kart, accessory: randomLoadout.accessory });
       v(character);
       if (randomLoadout) { l.setLoadout(saved()); n.update({ character: keepCharacter }); u = keepCharacter; }
+      if (randomLoadout?.teamMode) l.setSoloTeam(Boolean(randomLoadout.aiTeammate));
     },
     onLeave:re,
   });

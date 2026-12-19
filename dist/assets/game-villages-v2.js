@@ -4968,6 +4968,7 @@ var bt = [0.98, 0.92, 0.86, 0.8, 0.74],
     }
     clearRace() {
       this.disposeRope && this.disposeRope();
+      this.soloPairs = null;
       this.teamMateId = null;
       this.netMode = `normal`;
       for (let e of this.racers)
@@ -5296,6 +5297,24 @@ var bt = [0.98, 0.92, 0.86, 0.8, 0.74],
       if (this.showroom) this.showroom.view.root.visible = !0;
       return dataUrl;
     }
+    setSoloTeam(enabled = true) {
+      this.netMode = enabled ? `team` : `normal`;
+      this.teamMateId = null;
+      this.remoteById.clear();
+      this.disposeRope && this.disposeRope();
+      this.soloPairs = null;
+      for (const r of this.racers) r.team = null;
+      if (!enabled || !this.player) return;
+      // 나 + AI 1명이 0팀, 남은 AI끼리 2명씩 1팀·2팀… (AI는 원격 플레이어가 아니므로 그대로 직접 주행한다)
+      const order = [this.player, ...this.racers.filter((r) => r !== this.player)];
+      const pairs = [];
+      for (let k = 0; k + 1 < order.length; k += 2) {
+        const team = k / 2;
+        order[k].team = team; order[k + 1].team = team;
+        pairs.push({ a: order[k], b: order[k + 1], team, rope: null });
+      }
+      this.soloPairs = pairs;
+    }
     startRace(e, t) {
       (this.removeShowroom(),
         this.spawn(le(e)),
@@ -5413,12 +5432,16 @@ var bt = [0.98, 0.92, 0.86, 0.8, 0.74],
     }
     refreshOnlineResult() {
       const res = this.finishedResult;
+      if (res && this.remoteById.size === 0) { if (this.soloPairs) this.buildTeamResult(res); return; }
       if (!res || this.remoteById.size === 0) return;
       const key = (row) => (row.racer?.netFinishPlace > 0 ? row.racer.netFinishPlace : Infinity);
       res.rows.sort((a, b) => key(a) - key(b) || a.time - b.time);
       res.rows.forEach((row, i) => (row.place = i + 1));
       const me = res.rows.find((row) => row.me);
       if (me) { res.place = me.place; this.player.finishPlace = me.place; }
+      this.buildTeamResult(res);
+    }
+    buildTeamResult(res) {
       if (this.netMode === `team`) {
         const byTeam = new Map();
         for (const row of res.rows) {
@@ -5456,6 +5479,13 @@ var bt = [0.98, 0.92, 0.86, 0.8, 0.74],
       return (this.rope = { group, beads, geo, material });
     }
     disposeRope() {
+      if (this.soloPairs) for (const pair of this.soloPairs) {
+        if (!pair.rope) continue;
+        this.scene.remove(pair.rope.group);
+        pair.rope.geo.dispose();
+        pair.rope.material.dispose();
+        pair.rope = null;
+      }
       if (!this.rope) return;
       this.scene.remove(this.rope.group);
       this.rope.geo.dispose();
@@ -5476,7 +5506,48 @@ var bt = [0.98, 0.92, 0.86, 0.8, 0.74],
         bead.scale.setScalar(size);
       });
     }
+    makeSoloRope(color) {
+      const geo = new m(1, 1), beads = [], group = new p();
+      const material = new P({ color, roughness: 0.4, flatShading: !0, emissive: color, emissiveIntensity: 0.35 });
+      for (let k = 0; k < ROPE_BEADS; k += 1) {
+        const bead = new F(geo, material);
+        group.add(bead);
+        beads.push(bead);
+      }
+      group.visible = !1;
+      this.scene.add(group);
+      return { group, beads, geo, material };
+    }
+    stepSoloRopes(dt) {
+      const hidden = this.mode === `title` || this.mode === `select`;
+      for (const pair of this.soloPairs) {
+        const { a, b } = pair;
+        if (!pair.rope) pair.rope = this.makeSoloRope(ROPE_COLORS[pair.team % ROPE_COLORS.length]);
+        const rope = pair.rope;
+        if (hidden) { rope.group.visible = !1; continue; }
+        const dx = b.position.x - a.position.x, dz = b.position.z - a.position.z;
+        const dist = Math.hypot(dx, dz) || 0.001;
+        const slack = dist - ROPE_SLACK;
+        const tension = Math.max(0, Math.min(1, slack / ROPE_MAX_PULL));
+        this.drawRope(rope, a, b, dist, tension);
+        const withPlayer = a === this.player || b === this.player;
+        const live = this.mode === `playing` && this.phase === `racing` && !a.finished && !b.finished && a.respawnTime <= 0 && b.respawnTime <= 0 && !(withPlayer && this.autopilot) && dist < ROPE_SNAP_DIST;
+        if (!live || slack <= 0) continue;
+        // 둘 다 이 화면에서 직접 계산하는 카트이므로 양쪽 모두에 같은 스프링 힘을 준다
+        for (const [x, y, sign] of [[a, b, 1], [b, a, -1]]) {
+          const nx = (dx / dist) * sign, nz = (dz / dist) * sign;
+          const lv = x.kart.body.linvel();
+          const rel = (y.kart.velocity.x - lv.x) * nx + (y.kart.velocity.z - lv.z) * nz;
+          let pull = Math.min(slack, ROPE_MAX_PULL) * 3.4 + Math.max(-12, Math.min(12, rel)) * 0.9;
+          pull = Math.max(0, Math.min(pull, 46));
+          x.kart.body.setLinvel({ x: lv.x + nx * pull * dt, y: lv.y, z: lv.z + nz * pull * dt }, !0);
+          const fwd = x.kart.forward;
+          if (nx * fwd.x + nz * fwd.z > 0.3 && slack > 2.5) x.kart.boost(0.12, 1.1);
+        }
+      }
+    }
     stepRope(dt) {
+      if (this.soloPairs?.length && this.netMode === `team`) return this.stepSoloRopes(dt);
       const me = this.player, mate = this.teamMateRacer();
       if (this.netMode !== `team` || !me || !mate || this.mode === `title` || this.mode === `select`) {
         if (this.rope) this.rope.group.visible = !1;

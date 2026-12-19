@@ -573,3 +573,19 @@
 .team-board li.me { box-shadow: 0 0 0 2px var(--team, #ccc); }
 .team-board .tm { display: inline-flex; gap: 4px; }
 .team-board .tm .avatar { width: 28px; height: 28px; }
+
+/* Team AI controls */
+.team-ai-settings{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:12px 0;padding:12px 14px;border:1px solid rgba(125,145,170,.24);border-radius:14px;background:rgba(255,255,255,.06)}
+.team-ai-settings small{display:block;flex-basis:100%;opacity:.72;font-size:12px;margin-left:2px}
+.team-ai-settings label{font-weight:700}.team-ai-settings select{padding:8px 12px;border-radius:9px;border:1px solid #b9c4d4;background:#fff;color:#263044;font:inherit}
+.team-ai-toggle{display:flex;align-items:center;gap:9px;cursor:pointer}.team-ai-toggle input{width:18px;height:18px;accent-color:#ff5d9e}
+.team-choice{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:12px 0}
+.team-choice-card{display:flex;flex-direction:column;gap:8px;padding:14px;border:1px solid rgba(125,145,170,.24);border-radius:14px;background:rgba(255,255,255,.06)}
+.team-choice-card.is-active{border-color:#ff5d9e}
+.team-choice-card h3{margin:0;font-size:15px}
+.team-choice-card small{opacity:.72;font-size:12px}
+.team-room-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.team-room-actions input{flex:1 1 110px;min-width:0;padding:9px 12px;border-radius:9px;border:1px solid #b9c4d4;background:#fff;color:#263044;font:inherit;text-transform:uppercase}
+.mode-note{margin:10px 0 0;font-size:13px;opacity:.8}
+@media (max-width:640px){.team-choice{grid-template-columns:1fr}}
+.team-room-notice{margin:0;min-height:1em;font-size:13px;font-weight:700;color:#d6336c}
