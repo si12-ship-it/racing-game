@@ -2276,6 +2276,50 @@ var Y = class {
       overviewCam: { pos: [-14, 68, 64], look: [-20, 18, -74] },
     },
   },
+  __lengthenCourses = (() => {
+    // 코스를 비례 확대해 길게 만들고(교차 없음 유지), 긴 직선 구간에는 완만한 S자 굽이를 더해 어렵게 함
+    const SCALE = { candy: [1.75, 1.25], christmas: [1.7, 1.25], autumn: [1.1, 1.12], cloud: [1.75, 1.2] };
+    const AMP = { candy: 0, christmas: 0, autumn: 0, cloud: 0 };
+    for (const [id, def] of Object.entries(COURSE_DEFS)) {
+      const [kx, kz] = SCALE[id] || [1, 1], k = (kx + kz) / 2, hk = 1 + (k - 1) * 0.6;
+      const sxz = (q) => { q[0] *= kx; q[1] *= kz; return q; };
+      def.pts.forEach((q) => { sxz(q); q[2] *= hk; });
+      const sh = def.short;
+      sxz(sh.from); sxz(sh.to); sh.via.forEach((q) => { sxz(q); q[2] *= hk; });
+      sxz(def.rampPt);
+      def.padPts.forEach((q) => { q[0] *= kx; q[1] *= kz; });
+      def.itemPts.forEach(sxz);
+      if (def.arch2Pt) sxz(def.arch2Pt);
+      (def.ponds || []).forEach((o) => { o.x *= kx; o.z *= kz; o.r *= k; });
+      (def.snowHills || []).forEach((o) => { o.x *= kx; o.z *= kz; o.r *= k; o.h *= hk; });
+      if (def.treeCenter) { def.treeCenter.x *= kx; def.treeCenter.z *= kz; }
+      if (def.overviewCam) {
+        for (const key of [`pos`, `look`]) { def.overviewCam[key][0] *= kx; def.overviewCam[key][2] *= kz; }
+        def.overviewCam.pos[1] *= k;
+      }
+      if (!(AMP[id] > 0)) continue;
+      const feats = [sh.from, sh.to, ...sh.via, def.rampPt, ...def.padPts, ...def.itemPts, ...(def.arch2Pt ? [def.arch2Pt] : [])];
+      const pts = def.pts, out = [];
+      let flip = 0;
+      for (let i = 0; i < pts.length; i++) {
+        out.push(pts[i]);
+        if (i === 0 || i === pts.length - 1) continue;
+        const a = pts[i], b = pts[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], len = Math.hypot(dx, dz);
+        if (len < 70) continue;
+        const near = (px, pz, r) => {
+          const t = Math.max(0, Math.min(1, ((px - a[0]) * dx + (pz - a[1]) * dz) / (len * len)));
+          return Math.hypot(a[0] + dx * t - px, a[1] + dz * t - pz) < r;
+        };
+        if (feats.some((f) => near(f[0], f[1], 14))) continue;
+        if ((def.ponds || []).some((o) => near(o.x, o.z, o.r + 14))) continue;
+        const nx = -dz / len, nz = dx / len, sg = flip++ % 2 ? 1 : -1, amp = Math.min(AMP[id], len * 0.14);
+        out.push([a[0] + dx / 3 + nx * amp * sg, a[1] + dz / 3 + nz * amp * sg, a[2] + (b[2] - a[2]) / 3]);
+        out.push([a[0] + (dx * 2) / 3 - nx * amp * sg, a[1] + (dz * 2) / 3 - nz * amp * sg, a[2] + ((b[2] - a[2]) * 2) / 3]);
+      }
+      def.pts = out;
+    }
+    return !0;
+  })(),
   Q = COURSE_DEFS.candy.short,
   $ = 10.9,
   ze = 4.6,
@@ -2445,6 +2489,10 @@ var Y = class {
         return v.clone().setY(v.y + 0.8);
       };
       const solid = (ratio, lateral, w, d, hgt, color, confetti) => {
+        if (ratio < 0.05 || ratio > 0.955) return null;
+        const at0 = this.main.length * ratio;
+        for (const rp of this.ramps || []) if (Math.abs(this.main.delta(rp.s, at0)) < rp.length + 9) return null;
+        for (const pd of this.pads || []) if (pd.path === `main` && Math.abs(this.main.delta(pd.s, at0)) < pd.length / 2 + 6) return null;
         const s = this.main.length * ratio, pos = at(ratio, lateral), yaw = this.main.yawAt(s);
         this.physics.addStaticBox(pos, new A(w, hgt, d), new n().setFromAxisAngle(new A(0, 1, 0), yaw), 0, J(q.WALL, q.KART | q.DEBRIS));
         this.solids.push({ position: pos, radius: Math.max(w, d) / 2, hazard: !0, hit: !0, yaw, halfW: w / 2, halfD: d / 2, top: pos.y + hgt / 2, color, confetti });
@@ -2454,6 +2502,7 @@ var Y = class {
         mesh.position.copy(pos); mesh.rotation.y = yaw; mesh.castShadow = !0; mesh.receiveShadow = !0; props.add(mesh);
         return mesh;
       };
+      const sl = (r0, count, lat = 3.4, gap = 11) => Array.from({ length: count }, (_, i) => [r0 + (i * gap) / this.main.length, i % 2 ? lat : -lat]);
       const mat = (color, extra = {}) => new P({ color, roughness: 0.45, flatShading: !0, ...extra });
       const base = (pos, yaw, radius, color) => {
         const ring = new F(new _(radius, 0.13, 8, 24), mat(color, { emissive: color, emissiveIntensity: 0.5 }));
@@ -2461,8 +2510,8 @@ var Y = class {
         add(ring, pos.clone().setY(pos.y - 0.72), yaw);
       };
       if (this.mapId === `candy`) {
-        for (const [ratio, lateral] of [[0.20,-5.2],[0.24,5.1],[0.28,-3.4],[0.33,4.6],[0.39,-4.8],[0.74,4.8],[0.80,-4.6], ...extra]) {
-          const { pos, yaw } = solid(ratio, lateral, 2.8, 2.8, 3.4, `#ff77b7`, [`#ff77b7`, `#ffe36d`, `#ffffff`]);
+        for (const [ratio, lateral] of [[0.20,-5.2],[0.24,5.1],[0.28,-3.4],[0.33,4.6],[0.39,-4.8],[0.74,4.8],[0.80,-4.6], ...sl(0.43, 3), ...extra]) {
+          const hit = solid(ratio, lateral, 2.8, 2.8, 3.4, `#ff77b7`, [`#ff77b7`, `#ffe36d`, `#ffffff`]); if (!hit) continue; const { pos, yaw } = hit;
           add(new F(new h(1.7, 6, 5), mat(`#ff5fae`)), pos.clone().setY(pos.y + 0.2), yaw).scale.set(1, 1.15, 1);
           const cap = new F(new m(1.0, 1), mat(`#ffe36d`)); cap.scale.set(1.15, 0.3, 1.15); add(cap, pos.clone().setY(pos.y + 1.95), yaw);
           base(pos, yaw, 1.9, `#ffe36d`);
@@ -2470,9 +2519,9 @@ var Y = class {
       } else if (this.mapId === `christmas`) {
         const GIFT = [[`#e0394a`, `#ffe066`], [`#2fa564`, `#ffffff`], [`#3f7de0`, `#ffd45c`]];
         let gi = 0;
-        for (const [ratio, lateral] of [[0.14,-4.6],[0.26,4.6],[0.43,-4.5],[0.60,4.6],[0.77,-4.6],[0.85,4.5], ...extra]) {
+        for (const [ratio, lateral] of [[0.14,-4.6],[0.26,4.6],[0.43,-4.5],[0.60,4.6],[0.77,-4.6],[0.85,4.5], ...sl(0.30, 3), ...extra]) {
           const [boxColor, ribbon] = GIFT[gi++ % GIFT.length];
-          const { pos, yaw } = solid(ratio, lateral, 2.8, 2.8, 3.0, boxColor, [boxColor, ribbon, `#ffffff`]);
+          const hit = solid(ratio, lateral, 2.8, 2.8, 3.0, boxColor, [boxColor, ribbon, `#ffffff`]); if (!hit) continue; const { pos, yaw } = hit;
           const box = new F(new j(2.7, 2.7, 2.7), mat(boxColor, { emissive: boxColor, emissiveIntensity: 0.18 }));
           add(box, pos.clone().setY(pos.y + 0.2), yaw);
           const bandA = new F(new j(0.5, 2.78, 2.78), mat(ribbon)); add(bandA, pos.clone().setY(pos.y + 0.2), yaw);
@@ -2481,8 +2530,8 @@ var Y = class {
           base(pos, yaw, 2.1, `#a8edff`);
         }
       } else if (this.mapId === `autumn`) {
-        for (const [ratio, lateral] of [[0.18,-5.2],[0.24,4.6],[0.30,-5.0],[0.36,4.8],[0.65,-4.8],[0.71,4.8],[0.77,-4.6], ...extra]) {
-          const { pos, yaw } = solid(ratio, lateral, 5, 1.6, 1.9, `#ffae38`, [`#ef7b32`, `#ffc34d`, `#b94f32`, `#ffe18a`]);
+        for (const [ratio, lateral] of [[0.18,-5.2],[0.24,4.6],[0.30,-5.0],[0.36,4.8],[0.65,-4.8],[0.71,4.8],[0.77,-4.6], ...sl(0.45, 3, 3.6, 14), ...extra]) {
+          const hit = solid(ratio, lateral, 5, 1.6, 1.9, `#ffae38`, [`#ef7b32`, `#ffc34d`, `#b94f32`, `#ffe18a`]); if (!hit) continue; const { pos, yaw } = hit;
           const log = new F(new HAZARD_CYLINDER(0.85, 0.85, 5.2, 10), mat(`#9b5b35`, { roughness: 0.88 }));
           log.rotation.z = Math.PI / 2; add(log, pos.clone().setY(pos.y + 0.1), yaw);
           for (const e of [-2.6, 2.6]) { const end = new F(new HAZARD_CYLINDER(0.86, 0.86, 0.06, 10), mat(`#e8c37a`)); end.rotation.z = Math.PI / 2; add(end, pos.clone().setY(pos.y + 0.1), yaw).translateX(e); }
@@ -2490,8 +2539,8 @@ var Y = class {
           const cone = new F(new HAZARD_CYLINDER(0, 0.3, 0.9, 8), mat(`#ff7a1a`, { emissive: `#ff7a1a`, emissiveIntensity: 0.4 })); add(cone, pos.clone().setY(pos.y + 1.45), yaw);
         }
       } else if (this.mapId === `cloud`) {
-        for (const [ratio, lateral] of [[0.16,-4.8],[0.22,4.8],[0.28,-4.6],[0.70,4.6],[0.76,-4.6],[0.82,4.5], ...extra]) {
-          const { pos, yaw } = solid(ratio, lateral, 3.4, 3.0, 2.4, `#b9b4ff`, [`#ffffff`, `#b9b4ff`, `#ffc8ef`]);
+        for (const [ratio, lateral] of [[0.16,-4.8],[0.22,4.8],[0.28,-4.6],[0.70,4.6],[0.76,-4.6],[0.82,4.5], ...sl(0.35, 3), ...extra]) {
+          const hit = solid(ratio, lateral, 3.4, 3.0, 2.4, `#b9b4ff`, [`#ffffff`, `#b9b4ff`, `#ffc8ef`]); if (!hit) continue; const { pos, yaw } = hit;
           for (const [dx, dy, dz, sc] of [[0, 0, 0, 1.5], [-0.9, -0.1, 0.3, 1.1], [0.9, -0.15, -0.2, 1.15], [0.1, 0.75, 0, 1.0]]) {
             const puff = new F(new m(1.0, 1), mat(`#8f8cc9`)); puff.scale.setScalar(sc); add(puff, pos.clone().add(new A(dx, dy, dz)), yaw);
           }
@@ -3078,6 +3127,8 @@ var nt = class {
     pounceTime = 0;
     pounceTarget = null;
     solidHitCooldown = 0;
+    safePos = null;
+    safeYaw = 0;
     wings = null;
     wingPhase = 0;
     respawnTime = 0;
@@ -4858,9 +4909,9 @@ var bt = [0.98, 0.92, 0.86, 0.8, 0.74],
           ? { color: `#ff4eaa`, top: 1.05, bottom: 1.05, height: 1.8, lift: 0.9 }
           : null;
       if (hazardLook) {
-        for (const [index, fraction] of [0.035, 0.17, 0.34, 0.52, 0.71, 0.88].entries()) {
+        for (const [index, fraction] of [0.035, 0.17, 0.25, 0.34, 0.52, 0.71, 0.80, 0.88].entries()) {
           const sample = this.track.main.at(this.track.length * fraction);
-          const side = id === `candy` ? [-4.8, 4.8, -3.8, 4.1, -4.6, 4.5][index] : 0;
+          const side = id === `candy` ? [-4.8, 4.8, -3.8, 4.1, -4.6, 4.5, -4.2, 4.4, -3.6, 4.6, -4.4, 3.8][index] : 0;
           const mesh = new F(
             new HAZARD_CYLINDER(hazardLook.top, hazardLook.bottom, hazardLook.height, 10),
             new P({ color: hazardLook.color, emissive: hazardLook.color, emissiveIntensity: 0.35, roughness: 0.3 }),
@@ -5013,6 +5064,7 @@ var bt = [0.98, 0.92, 0.86, 0.8, 0.74],
         k.flyTargetY = null;
         return;
       }
+      this.recordSafe(r);
       this.checkSolidHits(r, dt);
       if (r.giantTime > 0) r.giantTime = Math.max(0, r.giantTime - dt);
       if (r.confuseTime > 0) {
@@ -5080,8 +5132,16 @@ var bt = [0.98, 0.92, 0.86, 0.8, 0.74],
         }
       }
     }
+    recordSafe(r) {
+      const loc = r.tracker?.loc, k = r.kart;
+      if (!r.isPlayer || !loc || !k.grounded || r.flyTime > 0 || k.spinTime > 0) return;
+      if (Math.abs(loc.lateral) > loc.half - 0.8) return;
+      (r.safePos ??= new A()).copy(r.position);
+      r.safeYaw = (loc.path === `main` ? this.track.main : this.track.short).yawAt(loc.s);
+    }
     checkSolidHits(r, dt) {
       r.solidHitCooldown = Math.max(0, (r.solidHitCooldown || 0) - dt);
+      if (!r.isPlayer) return;
       if (r.solidHitCooldown > 0 || r.giantTime > 0 || r.shielded || r.kart.spinTime > 0 || r.respawnTime > 0) return;
       for (const s of this.track.solids || []) {
         if (!s.hit) continue;
@@ -5094,7 +5154,7 @@ var bt = [0.98, 0.92, 0.86, 0.8, 0.74],
         r.solidHitCooldown = 1.4;
         r.kart.spinOut(0.7, 0.4);
         const away = new A(dx, 0, dz);
-        if (away.lengthSq() > 1e-4) r.kart.impulse(away.normalize().multiplyScalar(5).setY(3));
+        if (away.lengthSq() > 1e-4) r.kart.impulse(away.normalize().multiplyScalar(3.2).setY(1.2));
         r.hitFlash = 0.35;
         r.bounce?.(1);
         this.fx.ring(r.position, s.color || `#ffffff`, 20, 5, 0.3);
@@ -5105,6 +5165,15 @@ var bt = [0.98, 0.92, 0.86, 0.8, 0.74],
       }
     }
     aiAbility(r, dt) {
+      if (this.phase === `racing` && this.mode === `playing` && !r.isPlayer && !r.isRemote && !r.finished && !(r.respawnTime > 0) && !(this.remoteById.size > 0)) {
+        r.wdT = (r.wdT || 0) + dt;
+        if (r.wdT >= 6) {
+          const u = r.progress?.u || 0;
+          if (r.wdU !== undefined && u - r.wdU < 12) (this.startRespawn(r), (r.aiSkip = !0));
+          r.wdU = u;
+          r.wdT = 0;
+        }
+      }
       if (r.isRemote || this.remoteById.size > 0 || this.phase !== `racing` || this.mode !== `playing` || r.finished || r.respawnTime > 0) return;
       if (r.abilityCooldown > 0) return;
       r.aiAbilityDelay = (r.aiAbilityDelay ?? 4 + Math.random() * 6) - dt;
@@ -5463,7 +5532,12 @@ var bt = [0.98, 0.92, 0.86, 0.8, 0.74],
           r.abilityFlash = Math.max(0, r.abilityFlash - e);
           if (r.respawnTime > 0) {
             r.respawnTime -= e;
-            let t = this.track.respawn(r.tracker.loc);
+            let t = r.isPlayer && r.safePos ? { pos: r.safePos.clone(), yaw: r.safeYaw } : this.track.respawn(r.tracker.loc);
+            if (!r.isPlayer && r.aiSkip) {
+              const ahead = r.tracker.loc.s + 16, road = r.tracker.loc.path === `main` ? this.track.main : this.track.short;
+              t = { pos: road.pointAt(ahead, 0).clone().setY(road.pointAt(ahead, 0).y + 0.7), yaw: road.yawAt(ahead) };
+            }
+            r.isPlayer && (r.solidHitCooldown = 2.2);
             (r.kart.teleport(
               t.pos.setY(t.pos.y + (r.respawnTime > 0.3 ? 1.2 : 0)),
               t.yaw,
@@ -5809,6 +5883,12 @@ var bt = [0.98, 0.92, 0.86, 0.8, 0.74],
         e.isPlayer && this.audio.play(`hop`, { rate: 1.4 }));
     }
     startRespawn(e) {
+      if (!(e.respawnTime > 0) && !e.isPlayer) {
+        const now = this.raceTime;
+        e.aiRespawnTimes = (e.aiRespawnTimes || []).filter((x) => now - x < 10);
+        e.aiRespawnTimes.push(now);
+        e.aiSkip = e.aiRespawnTimes.length >= 2;
+      }
       e.respawnTime > 0 ||
         ((e.respawnTime = I.race.respawnSeconds),
         e.kart.cancelDrift(),
