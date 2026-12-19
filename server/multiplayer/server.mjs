@@ -20,6 +20,10 @@ const MAPS = [
   { id: 'cloud', name: '구름마을' },
 ]
 const MAP_IDS = new Set(MAPS.map(map => map.id))
+const MODES = new Set(['normal', 'random', 'team'])
+const RANDOM_CHARACTERS = ['bunny', 'dog', 'cat', 'frog', 'hamster', 'pig']
+const RANDOM_KARTS = ['default', 'cake', 'sleigh', 'acorn', 'cloudjet', 'crown', 'bubblecar']
+const RANDOM_ACCESSORIES = ['none', 'tiara', 'flower', 'santa', 'propeller', 'wings', 'halo', 'ribbon', 'starclip', 'bearcap', 'backpack']
 const ITEM_KINDS = new Set(['shield', 'pepper', 'taffy', 'bee', 'star', 'lightning', 'magnet', 'rocket', 'shockwave', 'triple', 'frost', 'swarm'])
 const PROJECT_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const STATIC_ROOT = path.join(PROJECT_ROOT, 'dist')
@@ -82,13 +86,23 @@ function publicPlayer(player) {
     kart: player.kart, accessory: player.accessory,
     connected: isConnected(player), pose: player.pose, progress: player.progress,
     finishedAt: player.finishedAt, finishPlace: player.finishPlace, mapVote: player.mapVote,
+    team: Number.isInteger(player.team) ? player.team : null,
   }
 }
+// 팀 매치: 접속 중인 플레이어를 자리 번호 순서대로 2명씩 묶는다. 로비에서만 다시 계산하고, 출발 후에는 고정한다.
+function refreshTeams(room) {
+  if (room.phase !== 'lobby') return
+  const ordered = [...room.players.values()].filter(isConnected).sort((a, b) => a.seat - b.seat)
+  for (const player of room.players.values()) player.team = null
+  if (room.mode !== 'team') return
+  ordered.forEach((player, index) => { player.team = index >> 1 })
+}
 function publicRoom(room) {
+  refreshTeams(room)
   return {
     code: room.code, hostId: room.hostId, phase: room.phase, phaseEndsAt: room.phaseEndsAt,
     createdAt: room.createdAt, players: [...room.players.values()].map(publicPlayer),
-    maps: MAPS, ...mapVotes(room), selectedMap: room.selectedMap,
+    maps: MAPS, ...mapVotes(room), selectedMap: room.selectedMap, mode: room.mode,
   }
 }
 function sendRoom(room) { broadcast(room, { type: 'room.snapshot', room: publicRoom(room) }) }
@@ -97,7 +111,7 @@ function leaveSocket(player) {
   player.disconnectedAt = Date.now()
 }
 function createRoom() {
-  const room = { code: roomCode(), hostId: null, phase: 'lobby', phaseEndsAt: 0, selectedMap: null, createdAt: Date.now(), lastActivity: Date.now(), players: new Map() }
+  const room = { code: roomCode(), hostId: null, phase: 'lobby', phaseEndsAt: 0, selectedMap: null, mode: 'normal', createdAt: Date.now(), lastActivity: Date.now(), players: new Map() }
   rooms.set(room.code, room)
   return room
 }
@@ -110,7 +124,7 @@ function addPlayer(room, data, socket) {
     id: randomUUID(), seat: chosen, name: cleanName(data.name), character: cleanCharacter(data.character),
     kart: cleanCosmetic(data.kart, 'default'), accessory: cleanCosmetic(data.accessory, 'none'),
     socket, resumeToken: token(), disconnectedAt: 0, lastSeen: Date.now(), lastPoseAt: 0,
-    pose: { x: 0, z: 0, vx: 0, vz: 0, heading: 0, seq: 0 }, progress: 0, finishedAt: null, finishPlace: null, mapVote: null,
+    pose: { x: 0, z: 0, vx: 0, vz: 0, heading: 0, seq: 0 }, progress: 0, finishedAt: null, finishPlace: null, mapVote: null, team: null,
     input: { throttle: 0, steer: 0, brake: false, drift: false, item: false },
   }
   room.players.set(player.id, player)
@@ -128,20 +142,35 @@ function attach(room, player, socket) {
   socket.room = room
   ensureHost(room)
 }
+function pick(list) { return list[randomInt(list.length)] }
 function startRoom(room, player) {
   if (room.hostId !== player.id) return sendError(player.socket, 'NOT_HOST', '방장만 게임을 시작할 수 있습니다')
   if (room.phase !== 'lobby') return sendError(player.socket, 'BAD_PHASE', '이미 시작된 방입니다')
   const connected = [...room.players.values()].filter(isConnected)
-  if (!connected.length || connected.some(member => !MAP_IDS.has(member.mapVote))) return sendError(player.socket, 'VOTES_REQUIRED', '접속 중인 모든 플레이어가 맵에 투표해야 시작할 수 있습니다')
-  const { voteCounts } = mapVotes(room)
-  const highest = Math.max(...Object.values(voteCounts))
-  const tied = MAPS.filter(map => voteCounts[map.id] === highest)
-  room.selectedMap = tied[randomInt(tied.length)].id
+  const randomMode = room.mode === 'random'
+  if (!connected.length || (!randomMode && connected.some(member => !MAP_IDS.has(member.mapVote)))) return sendError(player.socket, 'VOTES_REQUIRED', '접속 중인 모든 플레이어가 맵에 투표해야 시작할 수 있습니다')
+  if (room.mode === 'team' && (connected.length < 2 || connected.length % 2 !== 0)) return sendError(player.socket, 'TEAM_SIZE', '팀 매치는 2명씩 팀을 이루기 때문에 짝수 인원(2·4·6명)이 필요해요')
+  if (randomMode) {
+    // 랜덤 모드: 맵과 캐릭터·카트·장식을 서버가 정해서 모두 같은 결과를 보게 한다
+    room.selectedMap = pick(MAPS).id
+    for (const member of connected) {
+      member.character = pick(RANDOM_CHARACTERS)
+      member.kart = pick(RANDOM_KARTS)
+      member.accessory = pick(RANDOM_ACCESSORIES)
+    }
+  } else {
+    const { voteCounts } = mapVotes(room)
+    const highest = Math.max(...Object.values(voteCounts))
+    const tied = MAPS.filter(map => voteCounts[map.id] === highest)
+    room.selectedMap = tied[randomInt(tied.length)].id
+  }
+  refreshTeams(room)
   room.phase = 'countdown'
   room.phaseEndsAt = Date.now() + 4_000
   room.lastActivity = Date.now()
-  broadcast(room, { type: 'race.countdown', mapId: room.selectedMap, startsAt: room.phaseEndsAt, durationMs: 4_000 })
+  // 스냅샷(캐릭터·팀 정보 포함)을 먼저 보내야 클라이언트가 카운트다운 시작 시점에 최신 정보를 가지고 있다
   sendRoom(room)
+  broadcast(room, { type: 'race.countdown', mapId: room.selectedMap, startsAt: room.phaseEndsAt, durationMs: 4_000 })
 }
 function handleMessage(socket, message) {
   const type = message?.type
@@ -168,6 +197,13 @@ function handleMessage(socket, message) {
   if (!room || !player || !isConnected(player)) return sendError(socket, 'NOT_JOINED', '먼저 방에 참가해 주세요')
   player.lastSeen = Date.now(); room.lastActivity = Date.now()
   if (type === 'room.start') return startRoom(room, player)
+  if (type === 'room.mode') {
+    if (room.hostId !== player.id) return sendError(socket, 'NOT_HOST', '방장만 게임 모드를 바꿀 수 있습니다')
+    if (room.phase !== 'lobby') return sendError(socket, 'BAD_PHASE', '게임이 시작된 뒤에는 모드를 바꿀 수 없습니다')
+    if (!MODES.has(message.mode)) return sendError(socket, 'INVALID_MODE', '올바른 게임 모드를 선택해 주세요')
+    room.mode = message.mode
+    sendRoom(room); return
+  }
   if (type === 'room.vote') {
     if (room.phase !== 'lobby') return sendError(socket, 'BAD_PHASE', '게임이 시작된 뒤에는 투표할 수 없습니다')
     if (!MAP_IDS.has(message.mapId)) return sendError(socket, 'INVALID_MAP', '올바른 맵을 선택해 주세요')

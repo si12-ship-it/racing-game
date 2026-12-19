@@ -79,6 +79,12 @@ function hardenPts(def) {
 }
 function abilityFor(e) { return CHARACTER_ABILITIES[e?.id] || CHARACTER_ABILITIES.hamster; }
 const HAZARD_CYLINDER = r;
+// ---- 팀 매치: 두 카트를 잇는 줄 ----
+const ROPE_BEADS = 18;
+const ROPE_SLACK = 11;      // 이 거리까지는 줄이 느슨해서 당기지 않는다
+const ROPE_MAX_PULL = 13;   // 이 이상 늘어나도 당기는 힘은 더 세지지 않는다
+const ROPE_SNAP_DIST = 55;  // 너무 멀어지면(리스폰 등) 줄이 풀린 것으로 본다
+const ROPE_COLORS = [`#ff5d9e`, `#3aa6f0`, `#f4b73d`];
 var V = new A(0, 1, 0);
 function H(e) {
   return Math.atan2(Math.sin(e), Math.cos(e));
@@ -1494,6 +1500,7 @@ var Y = class {
         }
         for (let e of t) {
           if (e.respawnTime > 0 || (e === r.owner && r.armed > 0)) continue;
+          if (r.owner && e !== r.owner && Number.isInteger(e.team) && e.team === r.owner.team) continue;
           let t = e.position.x - i.x,
             a = e.position.y - i.y,
             o = e.position.z - i.z;
@@ -2204,6 +2211,7 @@ var Y = class {
     [-128, -45, 0],
     [-100, -8, 0],
   ],
+  ROAD_HALF = 6.6,
   COURSE_DEFS = {
     candy: {
       // 교차 없는 둥근 사탕 광장 루프와 안쪽 지름길
@@ -2276,50 +2284,6 @@ var Y = class {
       overviewCam: { pos: [-14, 68, 64], look: [-20, 18, -74] },
     },
   },
-  __lengthenCourses = (() => {
-    // 코스를 비례 확대해 길게 만들고(교차 없음 유지), 긴 직선 구간에는 완만한 S자 굽이를 더해 어렵게 함
-    const SCALE = { candy: [1.75, 1.25], christmas: [1.7, 1.25], autumn: [1.1, 1.12], cloud: [1.75, 1.2] };
-    const AMP = { candy: 0, christmas: 0, autumn: 0, cloud: 0 };
-    for (const [id, def] of Object.entries(COURSE_DEFS)) {
-      const [kx, kz] = SCALE[id] || [1, 1], k = (kx + kz) / 2, hk = 1 + (k - 1) * 0.6;
-      const sxz = (q) => { q[0] *= kx; q[1] *= kz; return q; };
-      def.pts.forEach((q) => { sxz(q); q[2] *= hk; });
-      const sh = def.short;
-      sxz(sh.from); sxz(sh.to); sh.via.forEach((q) => { sxz(q); q[2] *= hk; });
-      sxz(def.rampPt);
-      def.padPts.forEach((q) => { q[0] *= kx; q[1] *= kz; });
-      def.itemPts.forEach(sxz);
-      if (def.arch2Pt) sxz(def.arch2Pt);
-      (def.ponds || []).forEach((o) => { o.x *= kx; o.z *= kz; o.r *= k; });
-      (def.snowHills || []).forEach((o) => { o.x *= kx; o.z *= kz; o.r *= k; o.h *= hk; });
-      if (def.treeCenter) { def.treeCenter.x *= kx; def.treeCenter.z *= kz; }
-      if (def.overviewCam) {
-        for (const key of [`pos`, `look`]) { def.overviewCam[key][0] *= kx; def.overviewCam[key][2] *= kz; }
-        def.overviewCam.pos[1] *= k;
-      }
-      if (!(AMP[id] > 0)) continue;
-      const feats = [sh.from, sh.to, ...sh.via, def.rampPt, ...def.padPts, ...def.itemPts, ...(def.arch2Pt ? [def.arch2Pt] : [])];
-      const pts = def.pts, out = [];
-      let flip = 0;
-      for (let i = 0; i < pts.length; i++) {
-        out.push(pts[i]);
-        if (i === 0 || i === pts.length - 1) continue;
-        const a = pts[i], b = pts[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], len = Math.hypot(dx, dz);
-        if (len < 70) continue;
-        const near = (px, pz, r) => {
-          const t = Math.max(0, Math.min(1, ((px - a[0]) * dx + (pz - a[1]) * dz) / (len * len)));
-          return Math.hypot(a[0] + dx * t - px, a[1] + dz * t - pz) < r;
-        };
-        if (feats.some((f) => near(f[0], f[1], 14))) continue;
-        if ((def.ponds || []).some((o) => near(o.x, o.z, o.r + 14))) continue;
-        const nx = -dz / len, nz = dx / len, sg = flip++ % 2 ? 1 : -1, amp = Math.min(AMP[id], len * 0.14);
-        out.push([a[0] + dx / 3 + nx * amp * sg, a[1] + dz / 3 + nz * amp * sg, a[2] + (b[2] - a[2]) / 3]);
-        out.push([a[0] + (dx * 2) / 3 - nx * amp * sg, a[1] + (dz * 2) / 3 - nz * amp * sg, a[2] + ((b[2] - a[2]) * 2) / 3]);
-      }
-      def.pts = out;
-    }
-    return !0;
-  })(),
   Q = COURSE_DEFS.candy.short,
   $ = 10.9,
   ze = 4.6,
@@ -2332,7 +2296,7 @@ var Y = class {
       s: 0,
       lateral: 0,
       mainS: 0,
-      half: 8,
+      half: ROAD_HALF,
       height: 0,
       distance: 0,
     };
@@ -2381,7 +2345,7 @@ var Y = class {
         (this.roadPal = Object.fromEntries(Object.entries(rp).map(([k, v]) => [k, new E(v)]))),
         (this.main = new U(
           hardenPts(def).map(([e, t, n]) => ({ x: e, y: n, z: t })),
-          { closed: !0, step: 1, halfWidth: 8 },
+          { closed: !0, step: 1, halfWidth: ROAD_HALF },
         )),
         this.main.length);
       let sh = def.short,
@@ -2483,72 +2447,122 @@ var Y = class {
     buildThemedObstacles() {
       const props = new p();
       this.solids = [];
-      const extra = [[0.12, 1.8], [0.53, -1.6], [0.67, 1.5], [0.91, -2]];
-      const at = (ratio, lateral = 0) => {
-        const v = this.main.pointAt(this.main.length * ratio, lateral);
-        return v.clone().setY(v.y + 0.8);
+      this.movers = [];
+      this.anim = [];
+      const len = this.main.length, mapId = this.mapId, PI = Math.PI;
+      const hash = (i) => { const x = Math.sin(i * 127.1 + mapId.length * 311.7 + len) * 43758.5453; return x - Math.floor(x); };
+      const G = {
+        sph: new m(1, 1), box: new j(1, 1, 1), cyl: new HAZARD_CYLINDER(1, 1, 1, 12),
+        cone: new HAZARD_CYLINDER(0, 1, 1, 10), tor: new _(1, 0.16, 6, 18), tri: new HAZARD_CYLINDER(1, 1, 1, 3),
       };
-      const solid = (ratio, lateral, w, d, hgt, color, confetti) => {
-        if (ratio < 0.05 || ratio > 0.955) return null;
-        const at0 = this.main.length * ratio;
-        for (const rp of this.ramps || []) if (Math.abs(this.main.delta(rp.s, at0)) < rp.length + 9) return null;
-        for (const pd of this.pads || []) if (pd.path === `main` && Math.abs(this.main.delta(pd.s, at0)) < pd.length / 2 + 6) return null;
-        const s = this.main.length * ratio, pos = at(ratio, lateral), yaw = this.main.yawAt(s);
-        this.physics.addStaticBox(pos, new A(w, hgt, d), new n().setFromAxisAngle(new A(0, 1, 0), yaw), 0, J(q.WALL, q.KART | q.DEBRIS));
-        this.solids.push({ position: pos, radius: Math.max(w, d) / 2, hazard: !0, hit: !0, yaw, halfW: w / 2, halfD: d / 2, top: pos.y + hgt / 2, color, confetti });
-        return { pos, yaw };
+      const matCache = new Map();
+      const mat = (color, em) => {
+        const key = color + (em ? 'e' : '');
+        if (!matCache.has(key)) matCache.set(key, new P({ color, roughness: 0.45, flatShading: !0, ...(em ? { emissive: color, emissiveIntensity: 0.4 } : {}) }));
+        return matCache.get(key);
       };
-      const add = (mesh, pos, yaw = 0) => {
-        mesh.position.copy(pos); mesh.rotation.y = yaw; mesh.castShadow = !0; mesh.receiveShadow = !0; props.add(mesh);
-        return mesh;
+      // part: [geom, color, x, y, z, sx, sy, sz, {rx, ry, rz, em, bob}]  (y는 지면 기준)
+      const assemble = (parts, origin, yaw) => {
+        const group = new p();
+        for (const [g, color, x, y, z, sx, sy, sz, o = {}] of parts) {
+          const mesh = new F(G[g], mat(color, o.em));
+          mesh.position.set(x, y, z); mesh.scale.set(sx, sy, sz);
+          mesh.rotation.set(o.rx || 0, o.ry || 0, o.rz || 0);
+          mesh.castShadow = !0; mesh.receiveShadow = !0;
+          group.add(mesh);
+          if (o.bob) this.anim.push({ mesh, y: y, ph: hash(this.anim.length + 3) * 6.28 });
+        }
+        group.position.copy(origin); group.rotation.y = yaw;
+        return group;
       };
-      const sl = (r0, count, lat = 3.4, gap = 11) => Array.from({ length: count }, (_, i) => [r0 + (i * gap) / this.main.length, i % 2 ? lat : -lat]);
-      const mat = (color, extra = {}) => new P({ color, roughness: 0.45, flatShading: !0, ...extra });
-      const base = (pos, yaw, radius, color) => {
-        const ring = new F(new _(radius, 0.13, 8, 24), mat(color, { emissive: color, emissiveIntensity: 0.5 }));
-        ring.rotation.x = Math.PI / 2;
-        add(ring, pos.clone().setY(pos.y - 0.72), yaw);
+      const R = ROAD_HALF;
+      const THEMES = {
+        candy: { color: '#ff77b7', confetti: ['#ff77b7', '#ffe36d', '#ffffff'], ring: '#ffe36d', defs: [
+          { w: 2.8, d: 2.8, h: 3.4, parts: [['cone', '#ff5fae', 0, 1.5, 0, 1.55, 3.0, 1.55], ['sph', '#ffe36d', 0, 3.0, 0, 1.0, 0.38, 1.0, { em: 1 }], ['sph', '#ffffff', 0, 3.4, 0, 0.32, 0.32, 0.32, { bob: 1 }]] },
+          { w: 2.8, d: 2.8, h: 3.0, parts: [['cyl', '#ffb35c', 0, 0.7, 0, 1.3, 1.4, 1.3], ['sph', '#ff8fd0', 0, 1.75, 0, 1.5, 1.0, 1.5], ['sph', '#ff2d55', 0, 2.75, 0, 0.45, 0.45, 0.45, { bob: 1 }]] },
+          { w: 2.8, d: 1.6, h: 3.6, parts: [['cyl', '#ffffff', 0, 1.3, 0, 0.18, 2.6, 0.18], ['cyl', '#ff6bb5', 0, 3.0, 0, 1.6, 0.45, 1.6, { rx: PI / 2 }], ['tor', '#ffe36d', 0, 3.0, 0, 1.15, 1.15, 1.15, { em: 1 }]] },
+        ], mover: { ry: 1.5, r: 1.5, roll: !0, parts: [['sph', '#ff4fa3', 0, 0, 0, 1.5, 1.5, 1.5], ['tor', '#ffffff', 0, 0, 0, 1.52, 1.52, 1.52], ['tor', '#ffe36d', 0, 0, 0, 1.52, 1.52, 1.52, { ry: PI / 2 }]] } },
+        christmas: { color: '#a8edff', confetti: ['#ffffff', '#a8edff', '#e0394a'], ring: '#a8edff', defs: [
+          { w: 2.8, d: 2.8, h: 3.0, parts: [['box', '#e0394a', 0, 1.4, 0, 2.7, 2.7, 2.7], ['box', '#ffe066', 0, 1.4, 0, 0.5, 2.78, 2.78], ['box', '#ffe066', 0, 1.4, 0, 2.78, 2.78, 0.5], ['tor', '#ffe066', 0, 3.0, 0, 0.5, 0.5, 0.5, { bob: 1 }]] },
+          { w: 2.6, d: 2.6, h: 3.9, parts: [['sph', '#ffffff', 0, 1.05, 0, 1.25, 1.1, 1.25], ['sph', '#ffffff', 0, 2.3, 0, 0.95, 0.9, 0.95], ['sph', '#ffffff', 0, 3.3, 0, 0.68, 0.66, 0.68], ['cone', '#ff8a2a', 0, 3.3, -0.75, 0.13, 0.8, 0.13, { rx: -PI / 2 }], ['cyl', '#2b2b3a', 0, 3.95, 0, 0.55, 0.55, 0.55], ['cyl', '#2b2b3a', 0, 3.66, 0, 0.85, 0.08, 0.85], ['tor', '#e0394a', 0, 2.8, 0, 0.95, 0.95, 0.95, { rx: PI / 2 }]] },
+          { w: 2.6, d: 2.6, h: 3.7, parts: [['cone', '#9eeaff', 0, 1.8, 0, 1.1, 3.6, 1.1, { em: 1 }], ['cone', '#bff3ff', 0.9, 1.1, 0.3, 0.7, 2.2, 0.7, { em: 1 }], ['cone', '#7fd8ff', -0.8, 0.9, -0.3, 0.6, 1.8, 0.6, { em: 1 }]] },
+        ], mover: { ry: 1.6, r: 1.6, roll: !0, parts: [['sph', '#f3fbff', 0, 0, 0, 1.6, 1.6, 1.6], ['sph', '#a8edff', 0.9, 0.6, 0.6, 0.5, 0.5, 0.5], ['sph', '#a8edff', -0.7, -0.5, 0.9, 0.45, 0.45, 0.45], ['sph', '#a8edff', 0.2, 0.9, -0.8, 0.4, 0.4, 0.4]] } },
+        autumn: { color: '#ffae38', confetti: ['#ef7b32', '#ffc34d', '#b94f32', '#ffe18a'], ring: '#ffae38', defs: [
+          { w: 5.0, d: 1.6, h: 1.9, parts: [['cyl', '#9b5b35', 0, 0.95, 0, 0.85, 5.2, 0.85, { rz: PI / 2 }], ['cyl', '#e8c37a', -2.6, 0.95, 0, 0.86, 0.06, 0.86, { rz: PI / 2 }], ['cyl', '#e8c37a', 2.6, 0.95, 0, 0.86, 0.06, 0.86, { rz: PI / 2 }], ['cone', '#ff7a1a', 0, 2.1, 0, 0.3, 0.9, 0.3, { em: 1 }]] },
+          { w: 3.4, d: 3.0, h: 2.4, parts: [['sph', '#ff8a1f', -0.8, 0.8, 0, 1.1, 0.9, 1.1], ['sph', '#ff7a12', 0.9, 0.75, 0.3, 1.0, 0.85, 1.0], ['sph', '#ff9a2a', 0, 1.7, 0, 0.9, 0.8, 0.9], ['cyl', '#5a7a2a', 0, 2.45, 0, 0.12, 0.4, 0.12]] },
+          { w: 3.6, d: 2.4, h: 2.0, parts: [['cyl', '#e6c15a', 0, 1.0, 0, 1.0, 3.2, 1.0, { rz: PI / 2 }], ['cyl', '#b8863a', -0.9, 1.0, 0, 1.04, 0.14, 1.04, { rz: PI / 2 }], ['cyl', '#b8863a', 0.9, 1.0, 0, 1.04, 0.14, 1.04, { rz: PI / 2 }]] },
+        ], mover: { ry: 1.1, r: 1.1, roll: !0, parts: [['cyl', '#9b5b35', 0, 0, 0, 1.1, 3.4, 1.1, { rx: PI / 2 }], ['cyl', '#e8c37a', 0, 0, 1.7, 1.12, 0.05, 1.12, { rx: PI / 2 }], ['cyl', '#e8c37a', 0, 0, -1.7, 1.12, 0.05, 1.12, { rx: PI / 2 }], ['box', '#5a3318', 0, 1.1, 0, 0.25, 0.12, 3.0]] } },
+        cloud: { color: '#b9b4ff', confetti: ['#ffffff', '#b9b4ff', '#ffc8ef'], ring: '#ff8ecb', defs: [
+          { w: 3.4, d: 3.0, h: 2.4, parts: [['sph', '#8f8cc9', 0, 1.2, 0, 1.5, 1.5, 1.5], ['sph', '#8f8cc9', -0.9, 1.1, 0.3, 1.1, 1.1, 1.1], ['sph', '#8f8cc9', 0.9, 1.05, -0.2, 1.15, 1.15, 1.15], ['sph', '#8f8cc9', 0.1, 1.95, 0, 1.0, 1.0, 1.0], ['cone', '#ffe14d', 0, 3.1, 0, 0.35, 0.9, 0.35, { rx: PI, em: 1, bob: 1 }]] },
+          { w: 3.4, d: 1.6, h: 3.6, parts: [['tor', '#ff8ecb', 0, 1.9, 0, 1.6, 1.6, 1.6, { em: 1 }], ['sph', '#ffe14d', 0, 1.9, 0, 0.75, 0.75, 0.75, { em: 1, bob: 1 }], ['cyl', '#b9b4ff', 0, 0.35, 0, 0.9, 0.7, 0.9]] },
+          { w: 3.0, d: 3.0, h: 3.0, parts: [['sph', '#7e7bbf', 0, 2.4, 0, 1.3, 0.9, 1.3], ['sph', '#9a97d6', 0.6, 2.7, 0.2, 0.9, 0.7, 0.9], ['cone', '#7fd0ff', -0.5, 1.1, 0, 0.2, 1.2, 0.2, { rx: PI, em: 1 }], ['cone', '#7fd0ff', 0.5, 0.9, 0.3, 0.2, 1.0, 0.2, { rx: PI, em: 1 }], ['cone', '#7fd0ff', 0, 1.0, -0.5, 0.2, 1.1, 0.2, { rx: PI, em: 1 }]] },
+        ], mover: { ry: 1.9, r: 1.4, roll: !1, parts: [['sph', '#8f8cc9', 0, 0, 0, 1.5, 1.2, 1.5], ['sph', '#8f8cc9', -1.0, -0.1, 0.2, 1.1, 0.9, 1.1], ['sph', '#8f8cc9', 1.0, -0.15, -0.2, 1.1, 0.9, 1.1], ['cone', '#ffe14d', 0, -1.2, 0, 0.4, 1.0, 0.4, { rx: PI, em: 1 }]] } },
       };
-      if (this.mapId === `candy`) {
-        for (const [ratio, lateral] of [[0.20,-5.2],[0.24,5.1],[0.28,-3.4],[0.33,4.6],[0.39,-4.8],[0.74,4.8],[0.80,-4.6], ...sl(0.43, 3), ...extra]) {
-          const hit = solid(ratio, lateral, 2.8, 2.8, 3.4, `#ff77b7`, [`#ff77b7`, `#ffe36d`, `#ffffff`]); if (!hit) continue; const { pos, yaw } = hit;
-          add(new F(new h(1.7, 6, 5), mat(`#ff5fae`)), pos.clone().setY(pos.y + 0.2), yaw).scale.set(1, 1.15, 1);
-          const cap = new F(new m(1.0, 1), mat(`#ffe36d`)); cap.scale.set(1.15, 0.3, 1.15); add(cap, pos.clone().setY(pos.y + 1.95), yaw);
-          base(pos, yaw, 1.9, `#ffe36d`);
+      const theme = THEMES[mapId] || THEMES.candy;
+      // ---- 배치 금지 구간: 점프대/부스터/아이템/지름길/출발선 ----
+      const zones = [];
+      const zone = (c, before, after) => zones.push({ c, before, after });
+      for (const r of this.ramps) zone(r.s, 8, r.length + 10);
+      for (const pd of this.pads) if (pd.path === 'main') zone(pd.s, 6, 6);
+      for (const it of this.itemSpots) if (it.path === 'main') zone(it.mainS, 7, 7);
+      zone(this.shortMap.start, 6, 30); zone(this.shortMap.end, 30, 6);
+      zone(0, 34, 20);
+      const blocked = (s0, s1) => zones.some((z) => { const d0 = this.main.delta(z.c, s0); return d0 <= z.after && d0 + (s1 - s0) >= -z.before; });
+      // ---- 생성기 ----
+      const stat = (sPos, lateral, vi) => {
+        const def = theme.defs[vi], ground = this.main.pointAt(sPos, lateral), yaw = this.main.yawAt(sPos);
+        const pos = ground.clone().setY(ground.y + def.h / 2 - 0.1);
+        this.physics.addStaticBox(pos, new A(def.w, def.h, def.d), new n().setFromAxisAngle(new A(0, 1, 0), yaw), 0, J(q.WALL, q.KART | q.DEBRIS));
+        this.solids.push({ position: pos, radius: Math.max(def.w, def.d) / 2, hazard: !0, hit: !0, yaw, halfW: def.w / 2, halfD: def.d / 2, top: pos.y + def.h / 2, color: theme.color, confetti: theme.confetti });
+        props.add(assemble(def.parts, ground, yaw));
+        const ring = new F(new _(Math.max(def.w, def.d) * 0.68, 0.12, 8, 24), mat(theme.ring, !0));
+        ring.rotation.x = PI / 2; ring.position.copy(ground).setY(ground.y + 0.05); props.add(ring);
+      };
+      const moverAt = (sPos, idx) => {
+        const md = theme.mover, base = this.main.pointAt(sPos, 0), right = this.main.pointAt(sPos, 1).sub(base), yaw = this.main.yawAt(sPos);
+        const group = new p(), roll = new p();
+        for (const [g, color, x, y, z, sx, sy, sz, o = {}] of md.parts) {
+          const mesh = new F(G[g], mat(color, o.em)); mesh.position.set(x, y, z); mesh.scale.set(sx, sy, sz);
+          mesh.rotation.set(o.rx || 0, o.ry || 0, o.rz || 0); mesh.castShadow = !0; roll.add(mesh);
         }
-      } else if (this.mapId === `christmas`) {
-        const GIFT = [[`#e0394a`, `#ffe066`], [`#2fa564`, `#ffffff`], [`#3f7de0`, `#ffd45c`]];
-        let gi = 0;
-        for (const [ratio, lateral] of [[0.14,-4.6],[0.26,4.6],[0.43,-4.5],[0.60,4.6],[0.77,-4.6],[0.85,4.5], ...sl(0.30, 3), ...extra]) {
-          const [boxColor, ribbon] = GIFT[gi++ % GIFT.length];
-          const hit = solid(ratio, lateral, 2.8, 2.8, 3.0, boxColor, [boxColor, ribbon, `#ffffff`]); if (!hit) continue; const { pos, yaw } = hit;
-          const box = new F(new j(2.7, 2.7, 2.7), mat(boxColor, { emissive: boxColor, emissiveIntensity: 0.18 }));
-          add(box, pos.clone().setY(pos.y + 0.2), yaw);
-          const bandA = new F(new j(0.5, 2.78, 2.78), mat(ribbon)); add(bandA, pos.clone().setY(pos.y + 0.2), yaw);
-          const bandB = new F(new j(2.78, 2.78, 0.5), mat(ribbon)); add(bandB, pos.clone().setY(pos.y + 0.2), yaw);
-          for (const sd of [-1, 1]) { const loop = new F(new _(0.45, 0.14, 8, 16), mat(ribbon)); loop.rotation.y = Math.PI / 2; add(loop, pos.clone().setY(pos.y + 1.85), yaw).translateZ(sd * 0.42); }
-          base(pos, yaw, 2.1, `#a8edff`);
+        group.add(roll); group.rotation.y = yaw; props.add(group);
+        const solid = { position: base.clone(), radius: 1.9, hazard: !0, hit: !0, yaw, halfW: 1.45, halfD: 1.45, top: base.y + md.ry + 1.4, color: theme.color, confetti: theme.confetti };
+        this.solids.push(solid);
+        this.movers.push({ group, roll, solid, base, right, md, amp: R - 2.3, period: 3.2 + hash(idx + 11) * 1.8, phase: hash(idx + 5) * 6.28 });
+      };
+      const sign = (sPos) => {
+        for (const side of [-1, 1]) {
+          const ground = this.main.pointAt(sPos, side * (R + 1.9));
+          props.add(assemble([['cyl', '#d7d7e6', 0, 1.1, 0, 0.07, 2.2, 0.07], ['tri', '#ffd23f', 0, 2.5, 0, 0.7, 0.1, 0.7, { rx: PI / 2, em: 1 }], ['tri', '#2b1633', 0, 2.5, 0.07, 0.34, 0.1, 0.34, { rx: PI / 2 }]], ground, this.main.yawAt(sPos)));
         }
-      } else if (this.mapId === `autumn`) {
-        for (const [ratio, lateral] of [[0.18,-5.2],[0.24,4.6],[0.30,-5.0],[0.36,4.8],[0.65,-4.8],[0.71,4.8],[0.77,-4.6], ...sl(0.45, 3, 3.6, 14), ...extra]) {
-          const hit = solid(ratio, lateral, 5, 1.6, 1.9, `#ffae38`, [`#ef7b32`, `#ffc34d`, `#b94f32`, `#ffe18a`]); if (!hit) continue; const { pos, yaw } = hit;
-          const log = new F(new HAZARD_CYLINDER(0.85, 0.85, 5.2, 10), mat(`#9b5b35`, { roughness: 0.88 }));
-          log.rotation.z = Math.PI / 2; add(log, pos.clone().setY(pos.y + 0.1), yaw);
-          for (const e of [-2.6, 2.6]) { const end = new F(new HAZARD_CYLINDER(0.86, 0.86, 0.06, 10), mat(`#e8c37a`)); end.rotation.z = Math.PI / 2; add(end, pos.clone().setY(pos.y + 0.1), yaw).translateX(e); }
-          const leaf = new F(new m(1.0, 1), new P({ color: `#f3a33d`, transparent: !0, opacity: 0.92 })); leaf.scale.set(2.8, 0.2, 1.6); add(leaf, pos.clone().setY(pos.y - 0.55), yaw);
-          const cone = new F(new HAZARD_CYLINDER(0, 0.3, 0.9, 8), mat(`#ff7a1a`, { emissive: `#ff7a1a`, emissiveIntensity: 0.4 })); add(cone, pos.clone().setY(pos.y + 1.45), yaw);
-        }
-      } else if (this.mapId === `cloud`) {
-        for (const [ratio, lateral] of [[0.16,-4.8],[0.22,4.8],[0.28,-4.6],[0.70,4.6],[0.76,-4.6],[0.82,4.5], ...sl(0.35, 3), ...extra]) {
-          const hit = solid(ratio, lateral, 3.4, 3.0, 2.4, `#b9b4ff`, [`#ffffff`, `#b9b4ff`, `#ffc8ef`]); if (!hit) continue; const { pos, yaw } = hit;
-          for (const [dx, dy, dz, sc] of [[0, 0, 0, 1.5], [-0.9, -0.1, 0.3, 1.1], [0.9, -0.15, -0.2, 1.15], [0.1, 0.75, 0, 1.0]]) {
-            const puff = new F(new m(1.0, 1), mat(`#8f8cc9`)); puff.scale.setScalar(sc); add(puff, pos.clone().add(new A(dx, dy, dz)), yaw);
-          }
-          const bolt = new F(new HAZARD_CYLINDER(0, 0.35, 0.9, 4), mat(`#ffe14d`, { emissive: `#ffe14d`, emissiveIntensity: 0.6 })); bolt.rotation.x = Math.PI; add(bolt, pos.clone().setY(pos.y + 1.9), yaw);
-          base(pos, yaw, 2.1, `#ff8ecb`);
-        }
+      };
+      const KINDS = ['chicane', 'gate', 'mover'];
+      let cursor = 26, idx = 0;
+      while (cursor < len - 40) {
+        const kind = KINDS[idx % KINDS.length];
+        const extent = kind === 'chicane' ? 27 : kind === 'gate' ? 6 : 5;
+        if (blocked(cursor - 4, cursor + extent)) { cursor += 5; continue; }
+        const vi = Math.floor(hash(idx * 3 + 1) * 3), flip = hash(idx * 7 + 2) > 0.5 ? 1 : -1;
+        if (kind === 'chicane') {
+          for (let k = 0; k < 3; k += 1) stat(cursor + k * 12.5, flip * (k % 2 ? -1 : 1) * 3.6, Math.floor(hash(idx * 11 + k) * 3));
+        } else if (kind === 'gate') {
+          const g = [-2.4, 0, 2.4][Math.floor(hash(idx * 5 + 4) * 3)], off = 2.5 + theme.defs[vi].w / 2;
+          stat(cursor, g - off, vi); stat(cursor, g + off, vi);
+        } else moverAt(cursor, idx);
+        sign(cursor - 22);
+        cursor += extent + 38 + hash(idx) * 16 + Math.max(0, len - 900) / 14; idx += 1;
       }
       this.group.add(props);
+    }
+    updateMovers(t) {
+      for (const mv of this.movers || []) {
+        const lat = mv.amp * Math.sin((t / mv.period) * 6.2832 + mv.phase);
+        const y = mv.base.y + mv.md.ry + (mv.md.roll ? 0 : Math.sin(t * 2 + mv.phase) * 0.3);
+        mv.group.position.set(mv.base.x + mv.right.x * lat, y, mv.base.z + mv.right.z * lat);
+        if (mv.md.roll) mv.roll.rotation.z = -lat / mv.md.r;
+        mv.solid.position.copy(mv.group.position);
+        mv.solid.top = y + 1.4;
+      }
     }
     get length() {
       return this.main.length;
@@ -2565,7 +2579,7 @@ var Y = class {
         s: n.s,
         lateral: n.lateral,
         mainS: n.s,
-        half: 8,
+        half: ROAD_HALF,
         height: n.height,
         distance: n.distance,
       };
@@ -2654,6 +2668,7 @@ var Y = class {
     }
     updateVisuals(e) {
       this.chevron.offset.y = -e * 1.6;
+      for (const a of this.anim || []) a.mesh.position.y = a.y + Math.sin(e * 2.4 + a.ph) * 0.16;
       for (let t of this.padMeshes)
         t.material.color.setScalar(0.85 + Math.sin(e * 8) * 0.15);
     }
@@ -2671,15 +2686,15 @@ var Y = class {
         t = $e(
           e,
           [
-            { a: -10.4, b: -8, color: (e, t) => (this.mapId === `candy` ? Qe(e, t) : rp.shoulder) },
+            { a: -10.4, b: -ROAD_HALF, color: (e, t) => (this.mapId === `candy` ? Qe(e, t) : rp.shoulder) },
             {
-              a: -8,
-              b: -7.1,
+              a: -ROAD_HALF,
+              b: -(ROAD_HALF - 0.9),
               color: (e) => (Math.floor(e / 2) % 2 ? rp.curbA : rp.curbB),
               y: 0.03,
             },
             {
-              a: -7.1,
+              a: -(ROAD_HALF - 0.9),
               b: -0.18,
               color: (e, t) => ((e * 7 + t) % 5 == 0 ? rp.road2 : rp.road1),
             },
@@ -2690,16 +2705,16 @@ var Y = class {
             },
             {
               a: 0.18,
-              b: 7.1,
+              b: ROAD_HALF - 0.9,
               color: (e, t) => ((e * 5 + t) % 7 == 0 ? rp.road2 : rp.road1),
             },
             {
-              a: 7.1,
-              b: 8,
+              a: ROAD_HALF - 0.9,
+              b: ROAD_HALF,
               color: (e) => (Math.floor(e / 2) % 2 ? rp.curbB : rp.curbA),
               y: 0.03,
             },
-            { a: 8, b: 10.4, color: (e, t) => (this.mapId === `candy` ? Qe(e + 3, t) : rp.shoulder) },
+            { a: ROAD_HALF, b: 10.4, color: (e, t) => (this.mapId === `candy` ? Qe(e + 3, t) : rp.shoulder) },
           ],
           2,
           2,
@@ -3127,8 +3142,6 @@ var nt = class {
     pounceTime = 0;
     pounceTarget = null;
     solidHitCooldown = 0;
-    safePos = null;
-    safeYaw = 0;
     wings = null;
     wingPhase = 0;
     respawnTime = 0;
@@ -4909,9 +4922,9 @@ var bt = [0.98, 0.92, 0.86, 0.8, 0.74],
           ? { color: `#ff4eaa`, top: 1.05, bottom: 1.05, height: 1.8, lift: 0.9 }
           : null;
       if (hazardLook) {
-        for (const [index, fraction] of [0.035, 0.17, 0.25, 0.34, 0.52, 0.71, 0.80, 0.88].entries()) {
+        for (const [index, fraction] of [0.035, 0.17, 0.34, 0.52, 0.71, 0.88].entries()) {
           const sample = this.track.main.at(this.track.length * fraction);
-          const side = id === `candy` ? [-4.8, 4.8, -3.8, 4.1, -4.6, 4.5, -4.2, 4.4, -3.6, 4.6, -4.4, 3.8][index] : 0;
+          const side = id === `candy` ? [-4.8, 4.8, -3.8, 4.1, -4.6, 4.5][index] : 0;
           const mesh = new F(
             new HAZARD_CYLINDER(hazardLook.top, hazardLook.bottom, hazardLook.height, 10),
             new P({ color: hazardLook.color, emissive: hazardLook.color, emissiveIntensity: 0.35, roughness: 0.3 }),
@@ -4954,6 +4967,9 @@ var bt = [0.98, 0.92, 0.86, 0.8, 0.74],
       }
     }
     clearRace() {
+      this.disposeRope && this.disposeRope();
+      this.teamMateId = null;
+      this.netMode = `normal`;
       for (let e of this.racers)
         (e.envHazardVisual && (this.scene.remove(e.envHazardVisual), e.envHazardVisual.geometry.dispose(), e.envHazardVisual.material.dispose()),
           this.scene.remove(
@@ -5064,7 +5080,6 @@ var bt = [0.98, 0.92, 0.86, 0.8, 0.74],
         k.flyTargetY = null;
         return;
       }
-      this.recordSafe(r);
       this.checkSolidHits(r, dt);
       if (r.giantTime > 0) r.giantTime = Math.max(0, r.giantTime - dt);
       if (r.confuseTime > 0) {
@@ -5132,16 +5147,8 @@ var bt = [0.98, 0.92, 0.86, 0.8, 0.74],
         }
       }
     }
-    recordSafe(r) {
-      const loc = r.tracker?.loc, k = r.kart;
-      if (!r.isPlayer || !loc || !k.grounded || r.flyTime > 0 || k.spinTime > 0) return;
-      if (Math.abs(loc.lateral) > loc.half - 0.8) return;
-      (r.safePos ??= new A()).copy(r.position);
-      r.safeYaw = (loc.path === `main` ? this.track.main : this.track.short).yawAt(loc.s);
-    }
     checkSolidHits(r, dt) {
       r.solidHitCooldown = Math.max(0, (r.solidHitCooldown || 0) - dt);
-      if (!r.isPlayer) return;
       if (r.solidHitCooldown > 0 || r.giantTime > 0 || r.shielded || r.kart.spinTime > 0 || r.respawnTime > 0) return;
       for (const s of this.track.solids || []) {
         if (!s.hit) continue;
@@ -5154,7 +5161,7 @@ var bt = [0.98, 0.92, 0.86, 0.8, 0.74],
         r.solidHitCooldown = 1.4;
         r.kart.spinOut(0.7, 0.4);
         const away = new A(dx, 0, dz);
-        if (away.lengthSq() > 1e-4) r.kart.impulse(away.normalize().multiplyScalar(3.2).setY(1.2));
+        if (away.lengthSq() > 1e-4) r.kart.impulse(away.normalize().multiplyScalar(5).setY(3));
         r.hitFlash = 0.35;
         r.bounce?.(1);
         this.fx.ring(r.position, s.color || `#ffffff`, 20, 5, 0.3);
@@ -5165,15 +5172,6 @@ var bt = [0.98, 0.92, 0.86, 0.8, 0.74],
       }
     }
     aiAbility(r, dt) {
-      if (this.phase === `racing` && this.mode === `playing` && !r.isPlayer && !r.isRemote && !r.finished && !(r.respawnTime > 0) && !(this.remoteById.size > 0)) {
-        r.wdT = (r.wdT || 0) + dt;
-        if (r.wdT >= 6) {
-          const u = r.progress?.u || 0;
-          if (r.wdU !== undefined && u - r.wdU < 12) (this.startRespawn(r), (r.aiSkip = !0));
-          r.wdU = u;
-          r.wdT = 0;
-        }
-      }
       if (r.isRemote || this.remoteById.size > 0 || this.phase !== `racing` || this.mode !== `playing` || r.finished || r.respawnTime > 0) return;
       if (r.abilityCooldown > 0) return;
       r.aiAbilityDelay = (r.aiAbilityDelay ?? 4 + Math.random() * 6) - dt;
@@ -5319,8 +5317,11 @@ var bt = [0.98, 0.92, 0.86, 0.8, 0.74],
       for (let e of this.scenery.startLights) e.material.color.set(`#3a2440`);
       (this.stopExternalBgm(), this.music.stop(), this.startLoops());
     }
-    prepareOnlineRace(players, myId) {
+    prepareOnlineRace(players, myId, mode) {
       if (!this.player) return false;
+      this.netMode = mode === `team` ? `team` : mode === `random` ? `random` : `normal`;
+      this.teamMateId = null;
+      this.player.netFinishPlace = 0; this.player.finishPlace = 0; this.netMyId = myId;
       for (const racer of this.racers) {
         if (racer === this.player) continue;
         this.scene.remove(racer.view.root, racer.view.shadow, ...racer.trails.map(trail => trail.mesh));
@@ -5354,30 +5355,32 @@ var bt = [0.98, 0.92, 0.86, 0.8, 0.74],
           t.kart.dispose(),
           this.remoteById.delete(e),
           (this.racers = this.racers.filter((e) => e !== t)));
+      this.netMyId = t;
+      {
+        const own = e.find((x) => x.id === t);
+        const ownTeam = Number.isInteger(own?.team) ? own.team : null;
+        if (this.player) this.player.team = ownTeam;
+        this.teamMateId = this.netMode === `team` && ownTeam !== null ? e.find((x) => x.id !== t && x.team === ownTeam)?.id || null : null;
+        this.ropeColor = this.netMode === `team` && ownTeam !== null ? ROPE_COLORS[ownTeam % ROPE_COLORS.length] : null;
+        if (this.rope && this.ropeColor) { this.rope.material.color.set(this.ropeColor); this.rope.material.emissive.set(this.ropeColor); }
+      }
       for (let n of e) {
         if (n.id === t) {
-          if (Number.isInteger(n.finishPlace) && n.finishPlace > 0) {
-            this.player.netFinishPlace = n.finishPlace;
-            this.player.finishPlace = n.finishPlace;
-            if (this.finishedResult) {
-              this.finishedResult.place = n.finishPlace;
-              const ownRow = this.finishedResult.rows.find(row => row.me);
-              if (ownRow) ownRow.place = n.finishPlace;
-              this.finishedResult.rows.sort((a, b) => a.place - b.place);
-              if (this.phase === `done`) this.hooks.banner(`finish`, { place: n.finishPlace });
-            }
-          }
+          this.applyNetFinish(n.id, n.finishPlace);
           continue;
         }
         let remote = this.remoteById.get(n.id);
-        if (remote && n.progress && Number.isFinite(n.progress)) {
-          const u = Math.max(0, Math.min(1, n.progress)) * I.race.laps * this.track.length;
-          remote.progress = {
-            ...remote.progress,
-            u,
-            finished: Number.isInteger(n.finishPlace) && n.finishPlace > 0,
-          };
-          if (remote.progress.finished) remote.finishPlace = n.finishPlace;
+        if (remote) remote.team = Number.isInteger(n.team) ? n.team : null;
+        if (remote && Number.isFinite(n.progress)) {
+          // 스냅샷은 레이스 중 0.5초 간격(+네트워크 지연)이라 로컬이 추적한 값보다 항상 늦다.
+          // 로컬 완주 판정을 되돌리거나 진행도를 뒤로 덮어쓰면 "내가 1위"로 잘못 표시된다.
+          const len = this.track.length, srv = Math.max(0, Math.min(1, n.progress)) * I.race.laps * len;
+          const placed = Number.isInteger(n.finishPlace) && n.finishPlace > 0;
+          const prev = remote.progress;
+          const keep = prev.finished && (placed || n.progress >= 0.985);
+          const u = keep ? prev.u : Math.max(prev.u, srv);
+          remote.progress = { ...prev, u, finished: keep, lapsDone: keep ? prev.lapsDone : Math.min(prev.lapsDone, Math.floor(u / len)) };
+          if (placed) this.applyNetFinish(n.id, n.finishPlace);
         }
         if (remote) continue;
         let e = le(n.character),
@@ -5387,6 +5390,7 @@ var bt = [0.98, 0.92, 0.86, 0.8, 0.74],
             accessory: n.accessory || `none`,
           });
         ((i.isRemote = !0),
+          (i.team = Number.isInteger(n.team) ? n.team : null),
           this.remoteById.set(n.id, i),
           this.racers.push(i),
           this.scene.add(
@@ -5397,6 +5401,106 @@ var bt = [0.98, 0.92, 0.86, 0.8, 0.74],
       }
       this.updateStandings();
     }
+    applyNetFinish(id, place) {
+      if (!Number.isInteger(place) || place < 1) return;
+      const r = id === this.netMyId ? this.player : this.remoteById.get(id);
+      if (!r) return;
+      r.netFinishPlace = place;
+      r.finishPlace = place;
+      if (r !== this.player && !r.progress.finished) r.progress = { ...r.progress, finished: true, finishTime: this.raceTime };
+      this.updateStandings();
+      this.refreshOnlineResult();
+    }
+    refreshOnlineResult() {
+      const res = this.finishedResult;
+      if (!res || this.remoteById.size === 0) return;
+      const key = (row) => (row.racer?.netFinishPlace > 0 ? row.racer.netFinishPlace : Infinity);
+      res.rows.sort((a, b) => key(a) - key(b) || a.time - b.time);
+      res.rows.forEach((row, i) => (row.place = i + 1));
+      const me = res.rows.find((row) => row.me);
+      if (me) { res.place = me.place; this.player.finishPlace = me.place; }
+      if (this.netMode === `team`) {
+        const byTeam = new Map();
+        for (const row of res.rows) {
+          const tm = row.racer?.team;
+          row.team = Number.isInteger(tm) ? tm : null;
+          if (row.team === null) continue;
+          const entry = byTeam.get(tm) || { team: tm, score: 0, places: [], characters: [], me: false };
+          entry.score += row.place;
+          entry.places.push(row.place);
+          entry.characters.push(row.character);
+          entry.me = entry.me || row.me;
+          entry.estimated = entry.estimated || !!row.estimated;
+          byTeam.set(tm, entry);
+        }
+        const teams = [...byTeam.values()].sort((a, b) => a.score - b.score || Math.min(...a.places) - Math.min(...b.places));
+        teams.forEach((entry, i) => (entry.place = i + 1));
+        res.teamResult = { teams, mine: teams.find((entry) => entry.me) || null };
+      }
+    }
+    teamMateRacer() {
+      return this.teamMateId ? this.remoteById.get(this.teamMateId) || null : null;
+    }
+    ensureRope() {
+      if (this.rope) return this.rope;
+      const color = this.ropeColor || ROPE_COLORS[0];
+      const geo = new m(1, 1), beads = [], group = new p();
+      const material = new P({ color, roughness: 0.4, flatShading: !0, emissive: color, emissiveIntensity: 0.35 });
+      for (let k = 0; k < ROPE_BEADS; k += 1) {
+        const bead = new F(geo, material);
+        group.add(bead);
+        beads.push(bead);
+      }
+      group.visible = !1;
+      this.scene.add(group);
+      return (this.rope = { group, beads, geo, material });
+    }
+    disposeRope() {
+      if (!this.rope) return;
+      this.scene.remove(this.rope.group);
+      this.rope.geo.dispose();
+      this.rope.material.dispose();
+      this.rope = null;
+    }
+    drawRope(rope, me, mate, dist, tension) {
+      rope.group.visible = dist < ROPE_SNAP_DIST;
+      if (!rope.group.visible) return;
+      const sag = Math.max(0, ROPE_SLACK - dist) * 0.4;
+      const ax = me.position.x, ay = me.position.y + 0.8, az = me.position.z;
+      const bx = mate.position.x, by = mate.position.y + 0.8, bz = mate.position.z;
+      rope.material.emissiveIntensity = 0.3 + tension * 0.7;
+      const size = 0.16 + tension * 0.05;
+      rope.beads.forEach((bead, k) => {
+        const u = k / (ROPE_BEADS - 1);
+        bead.position.set(ax + (bx - ax) * u, ay + (by - ay) * u - sag * 4 * u * (1 - u), az + (bz - az) * u);
+        bead.scale.setScalar(size);
+      });
+    }
+    stepRope(dt) {
+      const me = this.player, mate = this.teamMateRacer();
+      if (this.netMode !== `team` || !me || !mate || this.mode === `title` || this.mode === `select`) {
+        if (this.rope) this.rope.group.visible = !1;
+        return;
+      }
+      const rope = this.ensureRope();
+      const dx = mate.position.x - me.position.x, dz = mate.position.z - me.position.z;
+      const dist = Math.hypot(dx, dz) || 0.001;
+      const slack = dist - ROPE_SLACK;
+      const tension = Math.max(0, Math.min(1, slack / ROPE_MAX_PULL));
+      this.drawRope(rope, me, mate, dist, tension);
+      const live = this.mode === `playing` && this.phase === `racing` && !me.finished && !mate.finished && me.respawnTime <= 0 && !this.autopilot && dist < ROPE_SNAP_DIST;
+      if (!live || slack <= 0) return;
+      // 서로를 끌어당기는 스프링: 각자의 화면에서 내 카트에만 힘을 주고, 팀원 쪽도 똑같이 계산하므로 양쪽이 균형을 이룬다
+      const nx = dx / dist, nz = dz / dist;
+      const lv = me.kart.body.linvel();
+      const rel = (mate.kart.velocity.x - lv.x) * nx + (mate.kart.velocity.z - lv.z) * nz;
+      let pull = Math.min(slack, ROPE_MAX_PULL) * 3.4 + Math.max(-12, Math.min(12, rel)) * 0.9;
+      pull = Math.max(0, Math.min(pull, 46));
+      me.kart.body.setLinvel({ x: lv.x + nx * pull * dt, y: lv.y, z: lv.z + nz * pull * dt }, !0);
+      // 팀원이 앞에 있어 끌려가는 쪽은 살짝 가속되어 따라잡을 수 있다
+      const fwd = me.kart.forward;
+      if (nx * fwd.x + nz * fwd.z > 0.3 && slack > 2.5) me.kart.boost(0.12, 1.1);
+    }
     applyRemotePose(e, t) {
       let n = this.remoteById.get(e);
       if (!n) return;
@@ -5405,7 +5509,8 @@ var bt = [0.98, 0.92, 0.86, 0.8, 0.74],
     playerUse(r) {
       const kind = r.item;
       if (!kind) return null;
-      const ord = this.ordered,
+      const mateRacer = this.teamMateRacer();
+      const ord = mateRacer ? this.ordered.filter((x) => x !== mateRacer) : this.ordered,
         ix = ord.indexOf(r);
       const idOf = (x) => {
         for (const [id, v] of this.remoteById) if (v === x) return id;
@@ -5423,8 +5528,9 @@ var bt = [0.98, 0.92, 0.86, 0.8, 0.74],
     applyRemoteItem(pid, kind, ids, myId) {
       const src = this.remoteById.get(pid);
       if (!src || !this.player || this.phase === `intro` || this.phase === `countdown`) return;
-      const list = (ids || []).filter((i) => i !== myId).map((i) => this.remoteById.get(i)).filter(Boolean);
-      const hitMe = (ids || []).includes(myId);
+      const fromMate = !!this.teamMateId && pid === this.teamMateId;
+      const list = fromMate ? [] : (ids || []).filter((i) => i !== myId).map((i) => this.remoteById.get(i)).filter(Boolean);
+      const hitMe = !fromMate && (ids || []).includes(myId);
       this.items.applyRemote(src, kind, hitMe ? [this.player, ...list] : list, this.player, hitMe);
     }
     updateRemotes(dt) {
@@ -5523,6 +5629,8 @@ var bt = [0.98, 0.92, 0.86, 0.8, 0.74],
           this.stepCountdown(),
         t && (this.raceTime += e));
       this.updateRemotes(e);
+      this.stepRope(e);
+      this.track.updateMovers && this.track.updateMovers(this.raceTime);
       this.stepMapHazards(e);
       let n = this.items.obstacles().concat(this.track.solids || []);
       for (let r of this.racers)
@@ -5532,12 +5640,7 @@ var bt = [0.98, 0.92, 0.86, 0.8, 0.74],
           r.abilityFlash = Math.max(0, r.abilityFlash - e);
           if (r.respawnTime > 0) {
             r.respawnTime -= e;
-            let t = r.isPlayer && r.safePos ? { pos: r.safePos.clone(), yaw: r.safeYaw } : this.track.respawn(r.tracker.loc);
-            if (!r.isPlayer && r.aiSkip) {
-              const ahead = r.tracker.loc.s + 16, road = r.tracker.loc.path === `main` ? this.track.main : this.track.short;
-              t = { pos: road.pointAt(ahead, 0).clone().setY(road.pointAt(ahead, 0).y + 0.7), yaw: road.yawAt(ahead) };
-            }
-            r.isPlayer && (r.solidHitCooldown = 2.2);
+            let t = this.track.respawn(r.tracker.loc);
             (r.kart.teleport(
               t.pos.setY(t.pos.y + (r.respawnTime > 0.3 ? 1.2 : 0)),
               t.yaw,
@@ -5670,10 +5773,13 @@ var bt = [0.98, 0.92, 0.86, 0.8, 0.74],
           ((this.resultTimer -= e),
           this.resultTimer <= 0 &&
             this.finishedResult &&
-            ((this.mode = `ended`),
-            (this.resultsShown = !0),
-            this.hooks.finished(this.finishedResult),
-            this.stopExternalBgm(), this.music.start(Le))),
+            (this.remoteById.size > 0 && !(this.player.netFinishPlace > 0) && (this.resultHold = (this.resultHold || 0) + 1) < 120
+              ? (this.resultTimer = 0.02)
+              : ((this.resultHold = 0),
+                (this.mode = `ended`),
+                (this.resultsShown = !0),
+                this.hooks.finished(this.finishedResult),
+                this.stopExternalBgm(), this.music.start(Le)))),
         this.mode === `title` && this.attractStep(e),
         this.input.consume(`confirm`));
     }
@@ -5883,12 +5989,6 @@ var bt = [0.98, 0.92, 0.86, 0.8, 0.74],
         e.isPlayer && this.audio.play(`hop`, { rate: 1.4 }));
     }
     startRespawn(e) {
-      if (!(e.respawnTime > 0) && !e.isPlayer) {
-        const now = this.raceTime;
-        e.aiRespawnTimes = (e.aiRespawnTimes || []).filter((x) => now - x < 10);
-        e.aiRespawnTimes.push(now);
-        e.aiSkip = e.aiRespawnTimes.length >= 2;
-      }
       e.respawnTime > 0 ||
         ((e.respawnTime = I.race.respawnSeconds),
         e.kart.cancelDrift(),
@@ -6054,24 +6154,21 @@ var bt = [0.98, 0.92, 0.86, 0.8, 0.74],
           bestLap: r.length ? Math.min(...r) : 0,
           me: e.isPlayer,
           estimated: !e.finished,
+          racer: e,
         };
       });
       (t.sort((e, t) => e.time - t.time),
         t.forEach((e, t) => (e.place = t + 1)));
       let n = t.find((e) => e.me);
-      if (Number.isInteger(e.netFinishPlace) && e.netFinishPlace > 0) {
-        n.place = e.netFinishPlace;
-        t.sort((a, b) => (a.me ? e.netFinishPlace : a.place) - (b.me ? e.netFinishPlace : b.place));
-        t.forEach((row, ix) => { if (!row.me) row.place = Math.max(row.place, ix + 1); });
-      }
       this.finishedResult = {
         rows: t,
-        place: e.netFinishPlace || n.place,
+        place: n.place,
         time: n.time,
         bestLap: n.bestLap,
         character: e.character.id,
         trackCoins: e.trackCoins || 0,
       };
+      this.refreshOnlineResult();
     }
     playerChecks(e) {
       let t = this.player;
@@ -6124,7 +6221,7 @@ var bt = [0.98, 0.92, 0.86, 0.8, 0.74],
           id: e.id,
           u: e.progress.u,
           finished: e.finished,
-          finishTime: e.progress.finishTime,
+          finishTime: e.netFinishPlace > 0 ? e.netFinishPlace - 1e6 : e.progress.finishTime,
         })),
       );
       ((this.ordered = e.map((id) => this.racers.find((racer) => racer.id === id)).filter(Boolean)),
@@ -6283,7 +6380,7 @@ var bt = [0.98, 0.92, 0.86, 0.8, 0.74],
         t = e.kart;
       return {
         phase: this.phase,
-        place: e.finished ? e.finishPlace : e.place,
+        place: e.finished ? (e.netFinishPlace || e.finishPlace) : e.place,
         total: this.racers.length,
         lap: de(e.progress),
         laps: I.race.laps,

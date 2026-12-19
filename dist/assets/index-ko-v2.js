@@ -4096,7 +4096,7 @@ function an(e) {
   return [...e]
     .sort((e, t) =>
       e.finished && t.finished
-        ? e.finishTime - t.finishTime
+        ? e.finishTime - t.finishTime || t.u - e.u
         : e.finished
           ? -1
           : t.finished
@@ -4931,6 +4931,15 @@ var J = {
       let t = this.screens.get(`results`)?.querySelector(`[data-online]`);
       t && (t.textContent = e);
     }
+    teamResultHtml(e) {
+      const tr = e.teamResult;
+      if (!tr?.mine) return ``;
+      const colors = [`#ff5d9e`, `#3aa6f0`, `#f4b73d`];
+      const mine = tr.mine;
+      const headline = mine.place === 1 ? `🏆 우리 팀 우승!` : `우리 팀 ${mine.place}위`;
+      const rows = tr.teams.map((team) => `<li class="${team.me ? `me` : ``}" style="--team:${colors[team.team % colors.length]}"><b>${team.place}</b><span class="tn">${team.team + 1}팀</span><span class="tm">${team.characters.map((id) => this.avatar(id)).join(``)}</span><span class="mono">${team.places.join(` + `)} = ${team.score}점</span></li>`).join(``);
+      return `<div class="team-result ${mine.place === 1 ? `win` : ``}"><strong>${Z(headline)}</strong><span>두 사람의 순위를 더한 점수가 낮을수록 좋아요${mine.estimated ? ` · 아직 달리는 팀원은 예상 순위` : ``}</span><ol class="team-board">${rows}</ol></div>`;
+    }
     renderResults(e) {
       let t =
           e.place === 1
@@ -4944,11 +4953,13 @@ var J = {
             (e, t) =>
               `<li class="${e.me ? `me` : ``}" style="--i:${t};--c:${H(e.character).ui}"><b class="pos p${e.place}">${e.place}</b>${this.avatar(e.character)}<span class="nm">${Z(this.t(`char.${e.character}.name`))}${e.me ? ` <em>${Z(this.save.data.playerName)}</em>` : ``}</span><span class="mono">${e.estimated ? `<small>${Z(this.t(`results.estimated`))}</small> ` : ``}${G(e.time)}</span></li>`,
           )
-          .join(``);
+          .join(``),
+        teamHtml = this.teamResultHtml(e);
       ((n.innerHTML = `
       <div class="panel res-main place-${Math.min(4, e.place)}">
         <div class="res-badge"><b>${e.place}</b><span>${Z(this.i18n.locale === `en` ? un(e.place) : ``)}</span></div>
         <h2 class="res-head">${Z(t)}</h2>
+        ${teamHtml}
         <div class="podium">${[2, 1, 3].map((k) => { const w = e.rows.find((x) => x.place === k); return w ? `<div class="pd pd${k}${w.me ? ` me` : ``}">${k === 1 ? `<i>👑</i>` : ``}${this.avatar(w.character)}<small>${Z(w.me ? this.save.data.playerName : this.t(`char.${w.character}.name`))}</small><div class="pd-block">${k}</div></div>` : ``; }).join(``)}</div>
         <div class="res-stats"><div><span>${Z(this.t(`results.time`))}</span><b class="mono">${G(e.time)}</b></div><div><span>${Z(this.t(`results.bestLap`))}</span><b class="mono">${e.bestLap ? G(e.bestLap) : `—`}</b></div></div>
         ${this.lastReward ? `<div class="res-coins"><div class="res-coins-top">${Y.coin}<strong>+${this.lastReward.totalCoins} ${Z(this.t(`results.coinsEarned`))}</strong></div><div class="res-coins-break"><span>${Z(this.t(`results.placeCoins`))} +${this.lastReward.placeCoins}</span><span>${Z(this.t(`results.trackCoins`))} +${this.lastReward.bonusCoins}</span><span>${Z(this.t(`results.totalCoins`))} ${this.lastReward.balance.toLocaleString()}</span></div></div>` : ``}
@@ -5619,6 +5630,9 @@ var gn = class {
         case `item.use`:
           this.emit(`item`, t.playerId, t.kind, t.targets);
           break;
+        case `race.finished`:
+          this.emit(`finished`, t.playerId, t.finishPlace);
+          break;
         case `race.results`:
           this.emit(`results`, t.players);
           break;
@@ -5660,8 +5674,13 @@ var gn = class {
     }
     sendProgress(e) {
       let t = performance.now();
-      t - (this.lastProgressAt || 0) < 250 ||
-        ((this.lastProgressAt = t), this.send({ type: `player.progress`, progress: e }));
+      // 결승선 통과(progress >= 1)는 250ms 스로틀을 우회해 즉시 한 번 보낸다(서버 순위 판정 지연 방지).
+      const final = e >= 1 && !this.finalSent;
+      if (e < 0.5) this.finalSent = false;
+      if (!final && t - (this.lastProgressAt || 0) < 250) return;
+      this.lastProgressAt = t;
+      if (final) this.finalSent = true;
+      this.send({ type: `player.progress`, progress: e });
     }
     close() {
       (this.socket?.close(), (this.socket = void 0));
@@ -5825,10 +5844,16 @@ async function bn() {
   const beginOnline = (startsAt, mapId) => {
     if (m || !l || !g) return;
     m = !0;
-    u = g.players.find(e => e.id === c.playerId)?.character || lobby.character;
+    const own = g.players.find(e => e.id === c.playerId);
+    const randomRace = g.mode === `random`;
+    const keepCharacter = n.data.character;
+    const savedLoadout = () => ({ kart: n.data.equippedKart, accessory: n.data.equippedAccessory, hairColor: n.data.equippedHairColor, outfitColor: n.data.equippedOutfitColor });
+    u = own?.character || lobby.character;
     l.setTheme(mapId || g.selectedMap || `candy`);
+    if (randomRace && own) l.setLoadout({ ...savedLoadout(), kart: own.kart || `default`, accessory: own.accessory || `none` });
     v(u);
-    l.prepareOnlineRace(g.players, c.playerId);
+    if (randomRace) { l.setLoadout(savedLoadout()); n.update({ character: keepCharacter }); u = keepCharacter; }
+    l.prepareOnlineRace(g.players, c.playerId, g.mode);
     l.phase = `countdown`;
     l.phaseTime = 3.6 - Math.max(0, (startsAt - (Date.now() + c.serverOffset)) / 1000);
     l.countdownShown = 4;
@@ -5851,6 +5876,7 @@ async function bn() {
       lobby.error(`서버 연결이 끊겼어요. 뒤로 나가 새 방을 만들어 주세요.`);
     }),
     c.on(`pose`, (e, t) => { if (m) l?.applyRemotePose(e,t); }),
+    c.on(`finished`, (id, place) => { if (m) l?.applyNetFinish(id, place); }),
     c.on(`item`, (pid, kind, ids) => { if (m) l?.applyRemoteItem(pid, kind, ids, c.playerId); }));
   let x = () => {
       l?.mode === `playing` && (l.pause(), S.show(`pause`));
@@ -5910,7 +5936,14 @@ async function bn() {
     });
   const lobby = new RaceLobby({
     ui:S, net:c, save:n, roster:V, game:()=>l,
-    onSolo:(character,mapId)=>{ m=!1; c.close(); g=void 0; l.setTheme(mapId); v(character); },
+    onSolo:(character,mapId,randomLoadout)=>{
+      m=!1; c.close(); g=void 0; l.setTheme(mapId);
+      const saved = () => ({ kart: n.data.equippedKart, accessory: n.data.equippedAccessory, hairColor: n.data.equippedHairColor, outfitColor: n.data.equippedOutfitColor });
+      const keepCharacter = n.data.character;
+      if (randomLoadout) l.setLoadout({ ...saved(), kart: randomLoadout.kart, accessory: randomLoadout.accessory });
+      v(character);
+      if (randomLoadout) { l.setLoadout(saved()); n.update({ character: keepCharacter }); u = keepCharacter; }
+    },
     onLeave:re,
   });
   (S.show(`boot`), _(n.data));

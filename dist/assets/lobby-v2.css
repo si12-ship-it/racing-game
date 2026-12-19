@@ -544,3 +544,32 @@
 .ability-card b { white-space: nowrap; }
 .ability-card small { margin-left: 0; flex-basis: 100%; line-height: 1.35; }
 @media (max-width: 720px) { .ability-card small { display: block; } }
+
+/* ---- 게임 모드 선택 ---- */
+.mode-panel { margin: 0 0 18px; padding: 14px 16px; border-radius: 22px; background: rgba(255,255,255,.72); border: 2px solid rgba(255,255,255,.9); box-shadow: 0 6px 20px rgba(120,80,160,.12); }
+.mode-buttons { display: flex; gap: 10px; flex-wrap: wrap; }
+.mode-btn { flex: 1 1 140px; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 12px 14px; border-radius: 16px; border: 2px solid transparent; background: #fff; color: inherit; font: inherit; font-weight: 800; cursor: pointer; box-shadow: 0 3px 0 rgba(120,80,160,.15); transition: transform .12s ease, box-shadow .12s ease; }
+.mode-btn:hover:not(:disabled) { transform: translateY(-2px); }
+.mode-btn.chosen { border-color: #ff5d9e; background: linear-gradient(180deg,#fff,#ffe9f3); }
+.mode-btn:disabled:not(.chosen) { opacity: .55; cursor: default; }
+.mode-btn:disabled.chosen { cursor: default; }
+.mode-icon { font-size: 1.3em; }
+.mode-desc { margin: 10px 4px 0; font-size: .95em; opacity: .85; }
+.mode-desc small { opacity: .7; }
+.mode-warn { margin: 8px 4px 0; color: #d6336c; font-weight: 700; }
+.team-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.team-chip { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 999px; background: #fff; border: 2px solid var(--team, #ccc); font-weight: 700; }
+.team-chip b, .lobby-player b.team-tag { background: var(--team, #999); color: #fff; border-radius: 999px; padding: 2px 8px; font-size: .8em; }
+.team-chip em { opacity: .6; font-style: normal; }
+.map-card:disabled { cursor: default; }
+
+/* ---- 팀 매치 결과 ---- */
+.team-result { margin: 10px 0 14px; padding: 12px 14px; border-radius: 18px; background: #fff7e0; border: 2px solid #ffd23f; display: grid; gap: 6px; text-align: center; }
+.team-result.win { background: linear-gradient(180deg,#fff7d6,#ffe9a8); }
+.team-result strong { font-size: 1.15em; }
+.team-result > span { font-size: .85em; opacity: .75; }
+.team-board { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 6px; }
+.team-board li { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 10px; border-radius: 12px; background: #fff; border-left: 6px solid var(--team, #ccc); }
+.team-board li.me { box-shadow: 0 0 0 2px var(--team, #ccc); }
+.team-board .tm { display: inline-flex; gap: 4px; }
+.team-board .tm .avatar { width: 28px; height: 28px; }
