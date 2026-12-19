@@ -486,3 +486,27 @@ test('team match counts AI toward the even head count, teams them up, and relays
   assert.equal(done.finishPlace, 1)
   await closeAll(host, guest)
 })
+
+test('rematch returns a finished room to the lobby with the same code, members and mode, and retiring does not stall the race', { timeout: 15_000 }, async () => {
+  const host = await create('방장')
+  const guest = await join(host, '친구', { character: 'bunny' })
+  host.send({ type: 'room.mode', mode: 'random' })
+  await host.waitFor(message => message.type === 'room.snapshot' && message.room.mode === 'random')
+  const first = await host.start()
+  const code = first.room.code
+  await host.waitFor(message => message.type === 'race.start', { timeout: 6_000 })
+  // 친구가 경기 도중 포기(다시 시작)해도 남은 사람이 완주하면 경기가 끝난다
+  guest.send({ type: 'race.retire' })
+  host.send({ type: 'player.progress', progress: 1 })
+  await host.waitFor(message => message.type === 'room.snapshot' && message.room.phase === 'finished')
+  const rematchAt = host.send({ type: 'room.rematch' })
+  const lobby = (await host.waitFor(message => message.type === 'room.snapshot' && message.room.phase === 'lobby' && message.room.code === code, { after: rematchAt })).room
+  assert.equal(lobby.mode, 'random')
+  assert.equal(lobby.selectedMap, null)
+  assert.equal(lobby.players.length, 2)
+  assert.equal(lobby.players.every(player => player.finishPlace === null && player.progress === 0 && player.mapVote === null), true)
+  assert.equal(lobby.players.find(player => player.id === guest.info.playerId).character, 'bunny', '랜덤 모드로 바뀐 캐릭터가 원래대로 돌아와야 합니다')
+  const second = await host.start()
+  assert.equal(second.room.code, code)
+  await closeAll(host, guest)
+})

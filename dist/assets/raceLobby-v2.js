@@ -92,6 +92,15 @@ export class RaceLobby {
     this.render();
     this.ui.show('lobby');
   }
+  backToRoom(room) {
+    // 같은 방에 남은 채 대기실 화면으로 돌아온다 (투표·AI 수 조절을 다시 할 수 있다)
+    this.mode = 'room';
+    this.room = room;
+    this.busy = false;
+    this.signature = '';
+    this.render();
+    this.ui.show('lobby');
+  }
   portraits() {
     return this.roster.map(c => `<button type="button" data-nav data-lobby="character" data-value="${c.id}" class="lobby-character ${c.id === this.character ? 'chosen' : ''}" aria-pressed="${c.id === this.character}" title="${esc(this.ui.t(`char.${c.id}.name`))}" style="--racer:${c.ui}">${this.ui.portraits.has(c.id) ? `<img src="${this.ui.portraits.get(c.id)}" alt="">` : ''}<span>${esc(this.ui.t(`char.${c.id}.name`))}</span></button>`).join('');
   }
@@ -152,7 +161,7 @@ export class RaceLobby {
         return `<button type="button" data-nav data-lobby="vote" data-value="${map.id}" class="map-card ${chosen ? 'chosen' : ''}" style="--map-color:${map.color}" aria-pressed="${chosen}" ${locked || randomMode ? 'disabled' : ''}><div class="map-illustration map-${map.id}"><img class="map-pano" src="${map.preview}" alt="${esc(map.name)} 전경" loading="eager"><span class="map-number">0${index + 1}</span><span class="map-votes">${count}표</span><span class="map-tag">${esc(map.tag)}</span></div><div class="map-copy"><span class="map-label">${map.label}</span><h2>${map.name}</h2><p>${map.desc}</p><div class="map-status">${randomMode ? '출발할 때 랜덤으로 정해져요' : chosen ? '<span class="vote-check">✓</span> 내가 고른 마을' : '이 마을에 투표하기'}</div>${online ? `<div class="map-voter-names">${voters.map(p => esc(p.name)).join(' · ') || '아직 투표가 없어요'}</div>` : ''}</div></button>`;
       }).join('')}</div>
       ${online ? `<div class="lobby-players">${players.map(p => `<span class="lobby-player ${p.id === this.net.playerId ? 'is-me' : ''}"><i class="${randomMode || room.votes?.[p.id] ? 'voted' : ''}"></i>${esc(p.name)}${p.id === this.net.playerId ? ' (나)' : ''}${p.id === room.hostId ? '<b>방장</b>' : ''}${Number.isInteger(p.team) ? `<b class="team-tag" style="--team:${TEAM_COLORS[p.team % TEAM_COLORS.length]}">${p.team + 1}팀</b>` : ''}<small>${randomMode ? '랜덤' : room.votes?.[p.id] ? MAPS.find(m => m.id === room.votes[p.id])?.name || '' : '투표 중'}</small></span>`).join('')}${(room.bots || []).map(b => `<span class="lobby-player is-ai"><i class="voted"></i>🤖 ${esc(b.name)}${Number.isInteger(b.team) ? `<b class="team-tag" style="--team:${TEAM_COLORS[b.team % TEAM_COLORS.length]}">${b.team + 1}팀</b>` : ''}<small>AI</small></span>`).join('')}</div>` : ''}
-      <footer class="lobby-footer"><p>${locked ? `<strong>${esc(MAPS.find(m => m.id === room.selectedMap)?.name || '마을')} 당첨!</strong> 잠시 후 함께 출발해요.` : online ? (randomMode ? '맵과 캐릭터는 출발하는 순간 무작위로 정해져요!' : gameMode === 'team' ? '2명씩 한 팀! 줄로 연결되니 서로 보조를 맞춰 달려요 · 팀 순위로 승부' : '동률이면 공동 1위 마을 중 무작위 선택 · 출발 전까지 투표 변경 가능') : randomMode ? '출발하면 맵과 캐릭터가 무작위로 정해져요!' : '선물 상자 획득 후 <kbd>E</kbd>키로 아이템 사용 · 트랙 코인도 모으세요!'}</p><button type="button" class="lobby-primary" data-nav data-lobby="start" ${online && (!host || !allVoted || locked || teamBad) ? 'disabled' : ''}>${solo ? (randomMode ? '🎲 랜덤으로 출발' : gameMode === 'team' ? '🤖 AI 팀원과 출발' : '이 마을에서 출발') : locked ? '출발 준비 중…' : !host ? '방장의 출발을 기다리는 중' : teamBad ? `짝수 인원이 필요해요 (${players.length + aiTotal}명)` : !allVoted ? '모두의 투표를 기다리는 중' : randomMode ? '🎲 랜덤으로 출발' : '투표 마감하고 출발'}</button></footer>`}
+      <footer class="lobby-footer"><p>${locked ? (room?.phase === 'countdown' ? `<strong>${esc(MAPS.find(m => m.id === room.selectedMap)?.name || '마을')} 당첨!</strong> 잠시 후 함께 출발해요.` : '다른 참가자가 경기를 마치는 중이에요. 끝나면 바로 새 판을 시작할 수 있어요.') : online ? (randomMode ? '맵과 캐릭터는 출발하는 순간 무작위로 정해져요!' : gameMode === 'team' ? '2명씩 한 팀! 줄로 연결되니 서로 보조를 맞춰 달려요 · 팀 순위로 승부' : '동률이면 공동 1위 마을 중 무작위 선택 · 출발 전까지 투표 변경 가능') : randomMode ? '출발하면 맵과 캐릭터가 무작위로 정해져요!' : '선물 상자 획득 후 <kbd>E</kbd>키로 아이템 사용 · 트랙 코인도 모으세요!'}</p><button type="button" class="lobby-primary" data-nav data-lobby="start" ${online && (!host || !allVoted || locked || teamBad) ? 'disabled' : ''}>${solo ? (randomMode ? '🎲 랜덤으로 출발' : gameMode === 'team' ? '🤖 AI 팀원과 출발' : '이 마을에서 출발') : locked ? (room?.phase === 'countdown' ? '출발 준비 중…' : '경기가 끝나길 기다리는 중…') : !host ? '방장의 출발을 기다리는 중' : teamBad ? `짝수 인원이 필요해요 (${players.length + aiTotal}명)` : !allVoted ? '모두의 투표를 기다리는 중' : randomMode ? '🎲 랜덤으로 출발' : '투표 마감하고 출발'}</button></footer>`}
       <p class="lobby-notice" role="status" aria-live="polite" data-lobby-notice></p>
     </section>`;
   }

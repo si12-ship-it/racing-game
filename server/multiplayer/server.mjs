@@ -136,6 +136,16 @@ function publicRoom(room) {
     aiCount: room.bots.length, maxPlayers: MAX_PLAYERS, bots: room.bots.map(publicBot),
   }
 }
+// 한 판이 끝난 방을 대기실로 되돌린다: 방 코드·참가자·모드·AI 수는 그대로, 투표·기록·랜덤 모드로 바뀐 겉모습만 초기화
+function resetRoom(room) {
+  room.phase = 'lobby'; room.phaseEndsAt = 0; room.selectedMap = null; room.lastActivity = Date.now()
+  for (const member of room.players.values()) {
+    member.progress = 0; member.finishedAt = null; member.finishPlace = null; member.mapVote = null; member.retired = false
+    Object.assign(member, member.baseLook)
+  }
+  for (const bot of room.bots) { bot.progress = 0; bot.finishedAt = null; bot.finishPlace = null }
+  refreshTeams(room)
+}
 function sendRoom(room) { broadcast(room, { type: 'room.snapshot', room: publicRoom(room) }) }
 function leaveSocket(player) {
   if (player.socket) { try { player.socket.close(1000, '다른 연결로 교체되었습니다') } catch {} player.socket = null }
@@ -154,6 +164,7 @@ function addPlayer(room, data, socket) {
   const player = {
     id: randomUUID(), seat: chosen, name: cleanName(data.name), character: cleanCharacter(data.character),
     kart: cleanCosmetic(data.kart, 'default'), accessory: cleanCosmetic(data.accessory, 'none'),
+    baseLook: { character: cleanCharacter(data.character), kart: cleanCosmetic(data.kart, 'default'), accessory: cleanCosmetic(data.accessory, 'none') }, retired: false,
     socket, resumeToken: token(), disconnectedAt: 0, lastSeen: Date.now(), lastPoseAt: 0,
     pose: { x: 0, z: 0, vx: 0, vz: 0, heading: 0, seq: 0 }, progress: 0, finishedAt: null, finishPlace: null, mapVote: null, team: null,
     input: { throttle: 0, steer: 0, brake: false, drift: false, item: false },
@@ -244,6 +255,16 @@ function handleMessage(socket, message) {
     room.mode = message.mode
     sendRoom(room); return
   }
+  if (type === 'room.rematch') {
+    // 결과 화면에서 '한 판 더/다시 시작'을 누르면 같은 방의 대기실로 돌아온다 (방 코드를 다시 입력할 필요 없음)
+    if (room.phase === 'finished') resetRoom(room)
+    return sendRoom(room)
+  }
+  if (type === 'race.retire') {
+    // 경기 도중 '다시 시작'을 누른 참가자는 이번 판을 포기한 것으로 보고, 남은 사람이 끝나면 경기를 마친다
+    if (room.phase === 'racing' || room.phase === 'countdown') player.retired = true
+    return
+  }
   if (type === 'room.ai') {
     if (room.hostId !== player.id) return sendError(socket, 'NOT_HOST', '방장만 AI 레이서 수를 바꿀 수 있습니다')
     if (room.phase !== 'lobby') return sendError(socket, 'BAD_PHASE', '게임이 시작된 뒤에는 AI 수를 바꿀 수 없습니다')
@@ -316,7 +337,7 @@ function tick() {
     for (const [id, player] of room.players) if (!player.socket && player.disconnectedAt && now - player.disconnectedAt > RECONNECT_GRACE_MS) room.players.delete(id)
     ensureHost(room)
     if (room.phase === 'countdown' && now >= room.phaseEndsAt) { room.phase = 'racing'; room.phaseEndsAt = now + RACE_LIMIT_MS; broadcast(room, { type: 'race.start', startedAt: now, endsAt: room.phaseEndsAt }); sendRoom(room) }
-    else if (room.phase === 'racing' && (now >= room.phaseEndsAt || [...room.players.values()].filter(p => p.finishedAt).length === [...room.players.values()].filter(p => p.socket).length)) { room.phase = 'finished'; room.phaseEndsAt = now; broadcast(room, { type: 'race.results', players: [...room.players.values(), ...room.bots].sort((a, b) => (a.finishPlace ?? Infinity) - (b.finishPlace ?? Infinity) || (b.progress - a.progress) || ((a.finishedAt || Infinity) - (b.finishedAt || Infinity))).map(member => member.ai || String(member.id).startsWith('ai-') ? publicBot(member) : publicPlayer(member)) }); sendRoom(room) }
+    else if (room.phase === 'racing' && (now >= room.phaseEndsAt || [...room.players.values()].filter(p => p.socket && !p.retired).every(p => p.finishedAt))) { room.phase = 'finished'; room.phaseEndsAt = now; broadcast(room, { type: 'race.results', players: [...room.players.values(), ...room.bots].sort((a, b) => (a.finishPlace ?? Infinity) - (b.finishPlace ?? Infinity) || (b.progress - a.progress) || ((a.finishedAt || Infinity) - (b.finishedAt || Infinity))).map(member => member.ai || String(member.id).startsWith('ai-') ? publicBot(member) : publicPlayer(member)) }); sendRoom(room) }
     // 레이스 중에는 위치가 player.pose 메시지로 따로 전달되므로 전체 스냅샷은 2Hz로 줄이고, 직렬화는 한 번만 한다
     const snapshotEvery = room.phase === 'racing' ? 500 : 100
     if (now - (room.lastSnapshotAt || 0) >= snapshotEvery) {

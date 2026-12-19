@@ -5865,12 +5865,22 @@ async function bn() {
     l.countdownShown = 4;
     l.cam.mode = `chase`; l.cam.snap();
   };
+  // 온라인 '다시 시작/한 판 더': 연결을 끊지 않고 같은 방의 대기실로 돌아간다 (방 코드를 다시 입력할 필요 없음)
+  const backToRoom = () => {
+    if (!l || !c.socket || !g) { re(); ee(); return; }
+    c.send({ type: `race.retire` });
+    c.send({ type: `room.rematch` });
+    m = !1;
+    l.toTitle();
+    lobby.backToRoom(g);
+  };
   (c.on(`welcome`, () => lobby.joined()),
     c.on(`room`, (e) => {
       g = e;
       if (!m) lobby.update(e);
       if (e.phase === `countdown` && !m) beginOnline(e.phaseEndsAt, e.selectedMap);
       if (m) l?.syncOnlinePlayers([...e.players, ...(e.bots || [])], c.playerId, e.hostId);
+      if (!m && lobby.mode === `room` && e.phase === `finished`) c.send({ type: `room.rematch` });
     }),
     c.on(`countdown`, (startsAt, duration, mapId) => beginOnline(startsAt,mapId)),
     c.on(`start`, () => {
@@ -5925,9 +5935,9 @@ async function bn() {
       },
       backToTitle: re,
       resume: ne,
-      restart: () => { if (m) { re(); ee(); } else lobby.open(`solo`,u); },
+      restart: () => { if (m) backToRoom(); else lobby.open(`solo`,u); },
       quit: re,
-      again: () => { if (m) { re(); ee(); } else lobby.open(`solo`,u); },
+      again: () => { if (m) backToRoom(); else lobby.open(`solo`,u); },
       change: () => {
         re(); (l?.showSelect(u, { kart: n.data.equippedKart, accessory: n.data.equippedAccessory, hairColor: n.data.equippedHairColor, outfitColor: n.data.equippedOutfitColor }), S.show(`select`));
       },

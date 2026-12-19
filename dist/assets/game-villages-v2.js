@@ -3269,6 +3269,7 @@ var nt = class {
           fx?.ring(this.position, `#ffe066`, 46, 9, 0.5);
           for (const other of racers) {
             if (other === this || other.finished || other.shielded) continue;
+            if (Number.isInteger(this.team) && other.team === this.team) continue; // 같은 팀(줄로 연결된 팀원)은 혼란에 빠지지 않는다
             if (this.position.distanceTo(other.position) > 80) continue;
             other.confuseTime = a.duration;
             other.hitFlash = 0.35;
