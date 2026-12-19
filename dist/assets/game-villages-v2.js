@@ -5400,6 +5400,7 @@ var bt = [0.98, 0.92, 0.86, 0.8, 0.74],
         if (!Number.isInteger(a.team) || a.finished || a.respawnTime > 0) continue;
         const b = this.racers.find((x) => x !== a && x.team === a.team);
         if (!b || b.finished || (b.respawnTime || 0) > 0) continue;
+        if (a.progress.u > b.progress.u) continue; // 앞선 AI는 끌려가지 않고, 뒤처진 AI만 당겨진다
         const dx = b.position.x - a.position.x, dz = b.position.z - a.position.z;
         const dist = Math.hypot(dx, dz) || 0.001;
         const slack = dist - ROPE_SLACK;
@@ -5544,6 +5545,10 @@ var bt = [0.98, 0.92, 0.86, 0.8, 0.74],
       return (this.rope = { group, beads, geo, material });
     }
     disposeRope() {
+      if (this.otherRopes) {
+        for (const rope of this.otherRopes.values()) { this.scene.remove(rope.group); rope.geo.dispose(); rope.material.dispose(); }
+        this.otherRopes.clear();
+      }
       if (this.soloPairs) for (const pair of this.soloPairs) {
         if (!pair.rope) continue;
         this.scene.remove(pair.rope.group);
@@ -5607,6 +5612,8 @@ var bt = [0.98, 0.92, 0.86, 0.8, 0.74],
         if (!live || slack <= 0) continue;
         // 둘 다 이 화면에서 직접 계산하는 카트이므로 양쪽 모두에 같은 스프링 힘을 준다
         for (const [x, y, sign] of [[a, b, 1], [b, a, -1]]) {
+          // 앞서가는 AI는 줄에 뒤로 끌려 멈추지 않는다: 뒤처진 쪽만 앞으로 당겨 따라잡게 한다(속도 조절은 driveAi에서)
+          if (!x.isPlayer && x.progress.u > y.progress.u) continue;
           const nx = (dx / dist) * sign, nz = (dz / dist) * sign;
           const lv = x.kart.body.linvel();
           const rel = (y.kart.velocity.x - lv.x) * nx + (y.kart.velocity.z - lv.z) * nz;
@@ -5618,7 +5625,29 @@ var bt = [0.98, 0.92, 0.86, 0.8, 0.74],
         }
       }
     }
+    stepOtherPairRopes() {
+      // 온라인 팀전: 내 팀 밖의 팀(AI끼리, 다른 사람끼리)도 줄로 이어져 보이게 그린다
+      if (!this.otherRopes) this.otherRopes = new Map();
+      const show = this.netMode === `team` && this.mode === `playing` && !!this.player;
+      const groups = new Map();
+      if (show) for (const r of this.racers) {
+        if (!Number.isInteger(r.team) || r.team === this.player.team) continue;
+        const list = groups.get(r.team) || [];
+        list.push(r);
+        groups.set(r.team, list);
+      }
+      for (const [team, rope] of this.otherRopes) if (!groups.has(team)) rope.group.visible = !1;
+      for (const [team, list] of groups) {
+        if (list.length < 2) continue;
+        let rope = this.otherRopes.get(team);
+        if (!rope) { rope = this.makeSoloRope(ROPE_COLORS[team % ROPE_COLORS.length]); this.otherRopes.set(team, rope); }
+        const [a, b] = list;
+        const dist = Math.hypot(b.position.x - a.position.x, b.position.z - a.position.z) || 0.001;
+        this.drawRope(rope, a, b, dist, Math.max(0, Math.min(1, (dist - ROPE_SLACK) / ROPE_MAX_PULL)));
+      }
+    }
     stepRope(dt) {
+      this.stepOtherPairRopes();
       this.netAiById.size && this.stepOnlineAiRopes(dt);
       if (this.soloPairs?.length && this.netMode === `team`) return this.stepSoloRopes(dt);
       const me = this.player, mate = this.teamMateRacer();
@@ -6031,6 +6060,13 @@ var bt = [0.98, 0.92, 0.86, 0.8, 0.74],
         f = e.isPlayer ? 0.96 : 0.955 + (e.driver?.skill.skill ?? 0.7) * 0.05;
       ((i.speedScale =
         d && !e.isPlayer ? f * fe(d.progress.u - e.progress.u) : f),
+        (() => {
+          if (e.isPlayer || !Number.isInteger(e.team)) return;
+          const mate = this.racers.find((x) => x !== e && x.team === e.team);
+          if (!mate || mate.finished) return;
+          const lead = e.progress.u - mate.progress.u;
+          if (lead > 16) i.speedScale *= Math.max(0.74, 1 - (lead - 16) * 0.012);
+        })(),
         Math.abs(this.track.main.delta(0, a.s)) < 1 &&
           (e.aiUseShortcut =
             Math.random() <

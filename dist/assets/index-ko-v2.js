@@ -5956,9 +5956,9 @@ async function bn() {
       m=!1; c.close(); g=void 0; l.setTheme(mapId);
       const saved = () => ({ kart: n.data.equippedKart, accessory: n.data.equippedAccessory, hairColor: n.data.equippedHairColor, outfitColor: n.data.equippedOutfitColor });
       const keepCharacter = n.data.character;
-      if (randomLoadout) l.setLoadout({ ...saved(), kart: randomLoadout.kart, accessory: randomLoadout.accessory });
+      if (randomLoadout?.kart) l.setLoadout({ ...saved(), kart: randomLoadout.kart, accessory: randomLoadout.accessory });
       v(character);
-      if (randomLoadout) { l.setLoadout(saved()); n.update({ character: keepCharacter }); u = keepCharacter; }
+      if (randomLoadout?.kart) { l.setLoadout(saved()); n.update({ character: keepCharacter }); u = keepCharacter; }
       if (randomLoadout?.teamMode) l.setSoloTeam(Boolean(randomLoadout.aiTeammate));
     },
     onLeave:re,
