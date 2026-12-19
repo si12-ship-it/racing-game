@@ -80,10 +80,11 @@ function hardenPts(def) {
 function abilityFor(e) { return CHARACTER_ABILITIES[e?.id] || CHARACTER_ABILITIES.hamster; }
 const HAZARD_CYLINDER = r;
 // ---- 팀 매치: 두 카트를 잇는 줄 ----
-const ROPE_BEADS = 18;
+const ROPE_BEADS = 130;   // 구슬 풀(필요한 만큼만 보이게 해서 거리가 멀어져도 끊겨 보이지 않는다)
 const ROPE_SLACK = 11;      // 이 거리까지는 줄이 느슨해서 당기지 않는다
 const ROPE_MAX_PULL = 13;   // 이 이상 늘어나도 당기는 힘은 더 세지지 않는다
-const ROPE_SNAP_DIST = 55;  // 너무 멀어지면(리스폰 등) 줄이 풀린 것으로 본다
+const ROPE_SNAP_DIST = 160; // 줄이 그려지는 최대 거리(이보다 멀면 순간이동급이라 숨김)
+const ROPE_PULL_DIST = 55;  // 이 이상 멀어지면(리스폰 등) 당기는 힘은 풀린 것으로 본다
 const ROPE_COLORS = [`#ff5d9e`, `#3aa6f0`, `#f4b73d`];
 var V = new A(0, 1, 0);
 function H(e) {
@@ -4820,6 +4821,7 @@ var bt = [0.98, 0.92, 0.86, 0.8, 0.74],
     showroomAt;
     trick = new Map();
     remoteById = new Map();
+    netAiById = new Map();
     launched = new Set();
     resultsShown = !1;
     playerDriver = new be({ skill: 0.8, lane: 0, bravery: 0.6, wobble: 0 });
@@ -4987,6 +4989,7 @@ var bt = [0.98, 0.92, 0.86, 0.8, 0.74],
         this.fx.clear(),
         this.trick.clear(),
         this.launched.clear(),
+        this.netAiById.clear(),
         this.remoteById.clear());
     }
     spawn(e) {
@@ -5301,6 +5304,7 @@ var bt = [0.98, 0.92, 0.86, 0.8, 0.74],
       this.netMode = enabled ? `team` : `normal`;
       this.teamMateId = null;
       this.remoteById.clear();
+      this.netAiById.clear();
       this.disposeRope && this.disposeRope();
       this.soloPairs = null;
       for (const r of this.racers) r.team = null;
@@ -5336,7 +5340,7 @@ var bt = [0.98, 0.92, 0.86, 0.8, 0.74],
       for (let e of this.scenery.startLights) e.material.color.set(`#3a2440`);
       (this.stopExternalBgm(), this.music.stop(), this.startLoops());
     }
-    prepareOnlineRace(players, myId, mode) {
+    prepareOnlineRace(players, myId, mode, hostId) {
       if (!this.player) return false;
       this.netMode = mode === `team` ? `team` : mode === `random` ? `random` : `normal`;
       this.teamMateId = null;
@@ -5351,6 +5355,7 @@ var bt = [0.98, 0.92, 0.86, 0.8, 0.74],
       this.racers = [this.player];
       this.ordered = [this.player];
       this.remoteById.clear();
+      this.netAiById.clear();
       const own = players.find(player => player.id === myId);
       const seat = Number.isInteger(own?.seat) ? own.seat : 0;
       const slot = this.track.gridSlot(seat % I.race.racers);
@@ -5358,12 +5363,66 @@ var bt = [0.98, 0.92, 0.86, 0.8, 0.74],
       this.player.progress = me(slot.s, this.track.length);
       this.player.tracker = new Ve();
       this.track.locate(slot.pos, this.player.tracker);
-      this.syncOnlinePlayers(players, myId);
+      this.syncOnlinePlayers(players, myId, hostId);
       this.cam.snap();
       return true;
     }
-    syncOnlinePlayers(e, t) {
-      let n = new Set(e.filter((e) => e.id !== t).map((e) => e.id));
+    ensureLocalAi(n) {
+      // 방장 화면에서 직접 주행하는 AI 레이서(다른 참가자에게는 서버가 위치를 전달해 원격 레이서로 보인다)
+      let r = this.netAiById.get(n.id);
+      const team = Number.isInteger(n.team) ? n.team : null;
+      if (r) { r.team = team; return r; }
+      const idx = Math.min(bt.length - 1, this.netAiById.size);
+      r = new nt(200 + n.seat, le(n.character), !1, this.physics, this.track, this.track.gridSlot(n.seat % I.race.racers), bt[idx], {
+        kart: n.kart || `default`,
+        accessory: n.accessory || `none`,
+      });
+      r.trackCoins = 0;
+      r.netAiId = n.id;
+      r.team = team;
+      r.aiUseShortcut = Math.random() < I.ai.shortcutChance[Math.min(4, idx)];
+      this.scene.add(r.view.root, r.view.shadow, ...r.trails.map((trail) => trail.mesh));
+      this.netAiById.set(n.id, r);
+      this.racers.push(r);
+      return r;
+    }
+    networkAi() {
+      const total = this.track.length * I.race.laps, out = [];
+      for (const [id, r] of this.netAiById)
+        out.push({ id, x: r.position.x, z: r.position.z, vx: r.kart.velocity.x, vz: r.kart.velocity.z, heading: r.kart.yaw,
+          progress: r.progress.finished ? 1 : Math.max(0, Math.min(1, r.progress.u / total)) });
+      return out;
+    }
+    stepOnlineAiRopes(dt) {
+      if (this.netMode !== `team` || this.mode !== `playing` || this.phase !== `racing`) return;
+      for (const a of this.netAiById.values()) {
+        if (!Number.isInteger(a.team) || a.finished || a.respawnTime > 0) continue;
+        const b = this.racers.find((x) => x !== a && x.team === a.team);
+        if (!b || b.finished || (b.respawnTime || 0) > 0) continue;
+        const dx = b.position.x - a.position.x, dz = b.position.z - a.position.z;
+        const dist = Math.hypot(dx, dz) || 0.001;
+        const slack = dist - ROPE_SLACK;
+        if (slack <= 0 || dist >= ROPE_PULL_DIST) continue;
+        const nx = dx / dist, nz = dz / dist;
+        const lv = a.kart.body.linvel();
+        const rel = (b.kart.velocity.x - lv.x) * nx + (b.kart.velocity.z - lv.z) * nz;
+        let pull = Math.min(slack, ROPE_MAX_PULL) * 3.4 + Math.max(-12, Math.min(12, rel)) * 0.9;
+        pull = Math.max(0, Math.min(pull, 46));
+        a.kart.body.setLinvel({ x: lv.x + nx * pull * dt, y: lv.y, z: lv.z + nz * pull * dt }, !0);
+        const fwd = a.kart.forward;
+        if (nx * fwd.x + nz * fwd.z > 0.3 && slack > 2.5) a.kart.boost(0.12, 1.1);
+      }
+    }
+    syncOnlinePlayers(e, t, hostId) {
+      const iAmHost = !!hostId && hostId === t;
+      let n = new Set(e.filter((e) => e.id !== t && !(e.ai && iAmHost)).map((e) => e.id));
+      for (const [aiId, r] of this.netAiById)
+        if (!e.some((x) => x.id === aiId)) {
+          this.scene.remove(r.view.root, r.view.shadow, ...r.trails.map((trail) => trail.mesh));
+          r.kart.dispose();
+          this.netAiById.delete(aiId);
+          this.racers = this.racers.filter((x) => x !== r);
+        }
       for (let [e, t] of this.remoteById)
         n.has(e) ||
           (this.scene.remove(
@@ -5386,6 +5445,11 @@ var bt = [0.98, 0.92, 0.86, 0.8, 0.74],
       for (let n of e) {
         if (n.id === t) {
           this.applyNetFinish(n.id, n.finishPlace);
+          continue;
+        }
+        if (n.ai && iAmHost && !this.remoteById.has(n.id)) {
+          this.ensureLocalAi(n);
+          if (Number.isInteger(n.finishPlace) && n.finishPlace > 0) this.applyNetFinish(n.id, n.finishPlace);
           continue;
         }
         let remote = this.remoteById.get(n.id);
@@ -5422,11 +5486,11 @@ var bt = [0.98, 0.92, 0.86, 0.8, 0.74],
     }
     applyNetFinish(id, place) {
       if (!Number.isInteger(place) || place < 1) return;
-      const r = id === this.netMyId ? this.player : this.remoteById.get(id);
+      const r = id === this.netMyId ? this.player : this.remoteById.get(id) || this.netAiById.get(id);
       if (!r) return;
       r.netFinishPlace = place;
       r.finishPlace = place;
-      if (r !== this.player && !r.progress.finished) r.progress = { ...r.progress, finished: true, finishTime: this.raceTime };
+      if (r !== this.player && !this.netAiById.has(id) && !r.progress.finished) r.progress = { ...r.progress, finished: true, finishTime: this.raceTime };
       this.updateStandings();
       this.refreshOnlineResult();
     }
@@ -5462,7 +5526,7 @@ var bt = [0.98, 0.92, 0.86, 0.8, 0.74],
       }
     }
     teamMateRacer() {
-      return this.teamMateId ? this.remoteById.get(this.teamMateId) || null : null;
+      return this.teamMateId ? this.remoteById.get(this.teamMateId) || this.netAiById.get(this.teamMateId) || null : null;
     }
     ensureRope() {
       if (this.rope) return this.rope;
@@ -5500,10 +5564,17 @@ var bt = [0.98, 0.92, 0.86, 0.8, 0.74],
       const bx = mate.position.x, by = mate.position.y + 0.8, bz = mate.position.z;
       rope.material.emissiveIntensity = 0.3 + tension * 0.7;
       const size = 0.16 + tension * 0.05;
+      // 구슬이 서로 겹치도록 거리에 맞춰 개수와 크기를 정한다: 멀리 떨어져도 하나로 이어진 줄로 보인다
+      const total = Math.hypot(bx - ax, by - ay, bz - az);
+      const used = Math.max(12, Math.min(ROPE_BEADS, Math.ceil(total / 0.34) + 1));
+      const spacing = total / (used - 1);
+      const radius = Math.max(size, spacing * 0.62);
       rope.beads.forEach((bead, k) => {
-        const u = k / (ROPE_BEADS - 1);
+        if (k >= used) { bead.visible = false; return; }
+        bead.visible = true;
+        const u = k / (used - 1);
         bead.position.set(ax + (bx - ax) * u, ay + (by - ay) * u - sag * 4 * u * (1 - u), az + (bz - az) * u);
-        bead.scale.setScalar(size);
+        bead.scale.setScalar(radius);
       });
     }
     makeSoloRope(color) {
@@ -5531,7 +5602,7 @@ var bt = [0.98, 0.92, 0.86, 0.8, 0.74],
         const tension = Math.max(0, Math.min(1, slack / ROPE_MAX_PULL));
         this.drawRope(rope, a, b, dist, tension);
         const withPlayer = a === this.player || b === this.player;
-        const live = this.mode === `playing` && this.phase === `racing` && !a.finished && !b.finished && a.respawnTime <= 0 && b.respawnTime <= 0 && !(withPlayer && this.autopilot) && dist < ROPE_SNAP_DIST;
+        const live = this.mode === `playing` && this.phase === `racing` && !a.finished && !b.finished && a.respawnTime <= 0 && b.respawnTime <= 0 && !(withPlayer && this.autopilot) && dist < ROPE_PULL_DIST;
         if (!live || slack <= 0) continue;
         // 둘 다 이 화면에서 직접 계산하는 카트이므로 양쪽 모두에 같은 스프링 힘을 준다
         for (const [x, y, sign] of [[a, b, 1], [b, a, -1]]) {
@@ -5547,6 +5618,7 @@ var bt = [0.98, 0.92, 0.86, 0.8, 0.74],
       }
     }
     stepRope(dt) {
+      this.netAiById.size && this.stepOnlineAiRopes(dt);
       if (this.soloPairs?.length && this.netMode === `team`) return this.stepSoloRopes(dt);
       const me = this.player, mate = this.teamMateRacer();
       if (this.netMode !== `team` || !me || !mate || this.mode === `title` || this.mode === `select`) {
@@ -5559,7 +5631,7 @@ var bt = [0.98, 0.92, 0.86, 0.8, 0.74],
       const slack = dist - ROPE_SLACK;
       const tension = Math.max(0, Math.min(1, slack / ROPE_MAX_PULL));
       this.drawRope(rope, me, mate, dist, tension);
-      const live = this.mode === `playing` && this.phase === `racing` && !me.finished && !mate.finished && me.respawnTime <= 0 && !this.autopilot && dist < ROPE_SNAP_DIST;
+      const live = this.mode === `playing` && this.phase === `racing` && !me.finished && !mate.finished && me.respawnTime <= 0 && !this.autopilot && dist < ROPE_PULL_DIST;
       if (!live || slack <= 0) return;
       // 서로를 끌어당기는 스프링: 각자의 화면에서 내 카트에만 힘을 주고, 팀원 쪽도 똑같이 계산하므로 양쪽이 균형을 이룬다
       const nx = dx / dist, nz = dz / dist;
@@ -5600,7 +5672,7 @@ var bt = [0.98, 0.92, 0.86, 0.8, 0.74],
       const src = this.remoteById.get(pid);
       if (!src || !this.player || this.phase === `intro` || this.phase === `countdown`) return;
       const fromMate = !!this.teamMateId && pid === this.teamMateId;
-      const list = fromMate ? [] : (ids || []).filter((i) => i !== myId).map((i) => this.remoteById.get(i)).filter(Boolean);
+      const list = fromMate ? [] : (ids || []).filter((i) => i !== myId).map((i) => this.remoteById.get(i) || this.netAiById.get(i)).filter(Boolean);
       const hitMe = !fromMate && (ids || []).includes(myId);
       this.items.applyRemote(src, kind, hitMe ? [this.player, ...list] : list, this.player, hitMe);
     }

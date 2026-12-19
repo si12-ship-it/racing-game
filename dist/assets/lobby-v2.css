@@ -589,3 +589,13 @@
 .mode-note{margin:10px 0 0;font-size:13px;opacity:.8}
 @media (max-width:640px){.team-choice{grid-template-columns:1fr}}
 .team-room-notice{margin:0;min-height:1em;font-size:13px;font-weight:700;color:#d6336c}
+
+
+/* 방장 AI 레이서 수 조절 */
+.ai-control{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:10px 0 4px;padding:10px 14px;border-radius:16px;background:rgba(255,255,255,.72);border:2px dashed rgba(90,60,140,.25)}
+.ai-control .ai-label{font-weight:700}
+.ai-control .ai-count{min-width:3.2em;text-align:center;font-size:1.15rem}
+.ai-control small{opacity:.7}
+.ai-control .ai-step{width:40px;height:40px;border-radius:50%;border:0;font-size:1.4rem;line-height:1;font-weight:800;cursor:pointer;background:#7b5cff;color:#fff;box-shadow:0 3px 0 rgba(60,30,120,.35)}
+.ai-control .ai-step:disabled{opacity:.35;cursor:not-allowed;box-shadow:none}
+.lobby-player.is-ai{opacity:.9}

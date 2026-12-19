@@ -5669,6 +5669,12 @@ var gn = class {
         ((this.lastPoseAt = t),
         this.send({ type: `player.pose`, ...e, seq: Math.floor(t) }));
     }
+    sendAi(bots) {
+      let t = performance.now();
+      t - (this.lastAiAt || 0) < 50 ||
+        !bots.length ||
+        ((this.lastAiAt = t), this.send({ type: `ai.state`, bots }));
+    }
     sendItem(kind, targets) {
       this.send({ type: `item.use`, kind, targets });
     }
@@ -5853,7 +5859,7 @@ async function bn() {
     if (randomRace && own) l.setLoadout({ ...savedLoadout(), kart: own.kart || `default`, accessory: own.accessory || `none` });
     v(u);
     if (randomRace) { l.setLoadout(savedLoadout()); n.update({ character: keepCharacter }); u = keepCharacter; }
-    l.prepareOnlineRace(g.players, c.playerId, g.mode);
+    l.prepareOnlineRace([...g.players, ...(g.bots || [])], c.playerId, g.mode, g.hostId);
     l.phase = `countdown`;
     l.phaseTime = 3.6 - Math.max(0, (startsAt - (Date.now() + c.serverOffset)) / 1000);
     l.countdownShown = 4;
@@ -5864,7 +5870,7 @@ async function bn() {
       g = e;
       if (!m) lobby.update(e);
       if (e.phase === `countdown` && !m) beginOnline(e.phaseEndsAt, e.selectedMap);
-      if (m) l?.syncOnlinePlayers(e.players, c.playerId);
+      if (m) l?.syncOnlinePlayers([...e.players, ...(e.bots || [])], c.playerId, e.hostId);
     }),
     c.on(`countdown`, (startsAt, duration, mapId) => beginOnline(startsAt,mapId)),
     c.on(`start`, () => {
@@ -6023,7 +6029,7 @@ async function bn() {
     )),
     l.setLoadout({ kart: n.data.equippedKart, accessory: n.data.equippedAccessory, hairColor: n.data.equippedHairColor, outfitColor: n.data.equippedOutfitColor }),
     (l.netUse = (k, t) => { m && c.sendItem(k, t); }),
-    g && l.syncOnlinePlayers(g.players, c.playerId),
+    g && l.syncOnlinePlayers([...g.players, ...(g.bots || [])], c.playerId, g.hostId),
     _(n.data),
     S.setTrackOutline(l.track.outline(4)));
   let T = l,
@@ -6033,7 +6039,7 @@ async function bn() {
         (T.step(e),
           m &&
             T.player &&
-            (c.sendPose(T.networkPose()), c.sendProgress(T.networkProgress())),
+            (c.sendPose(T.networkPose()), c.sendProgress(T.networkProgress()), T.netAiById.size && c.sendAi(T.networkAi())),
           (fe = !0));
       },
       render: (e, t) => {
